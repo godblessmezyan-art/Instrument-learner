@@ -6,7 +6,7 @@
  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
  <title>弦序 · 指弹练习室</title>
  <link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
- <script src="score.js" defer></script><script src="app.js" defer></script>
+ <script src="score.js" defer></script><script src="engine.js" defer></script><script src="app.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -19,6 +19,13 @@
   <div class="row"><button id="tips" data-icon="books">技巧讲解</button><button id="attach" data-icon="video">配视频</button><button id="save" data-icon="save">导出课件</button></div>
  </section>
  <section class="focusLine" id="studyLine" hidden><span>成风LL 版 · 指序为练习建议</span><div class="row"><button id="quick5">第 5 小节打底鼓</button><button id="quick13">两拍过门</button><button id="quick83">三连音</button><button id="quick92">尾奏</button></div></section>
+ <section class="soundbar" aria-label="谱面声音">
+  <label>音色<select id="tone"><option value="steel">民谣钢弦</option><option value="nylon">古典尼龙弦</option><option value="clean">清音电吉他</option><option value="jazz">爵士电吉他</option><option value="piano">立式钢琴</option><option value="synth">轻量合成</option></select></label>
+  <label>延音<select id="sustain"><option value="0.42">短促</option><option value="3.4" selected>自然</option><option value="6">绵长</option></select></label>
+  <button id="audition" data-icon="play" title="试听三根空弦">试听</button>
+  <div class="toneState"><span id="toneState" role="status"></span><button class="link" id="retryTone" hidden>重新加载</button></div>
+  <label id="monitorBox" hidden>跟练声音<select id="monitor"><option value="original">文件原声</option><option value="score">谱面演奏</option></select></label>
+ </section>
  <section id="mediaBox" hidden>
   <video id="media" preload="auto" playsinline controls></video>
   <div class="alignment"><b id="clip"></b><div class="row"><span>首拍位置</span><input type="number" min="0" step="0.01" id="offset" value="0" aria-label="首拍秒数">秒<button id="align">取当前时间</button></div>

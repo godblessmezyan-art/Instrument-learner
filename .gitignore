@@ -23,6 +23,7 @@ id_ed25519
 *-弦序.json
 
 # Development artifacts
+.sample-cache/
 node_modules/
 __pycache__/
 *.py[cod]

@@ -1,0 +1,22 @@
+弦序 · 实录乐器采样
+
+以下五组音源均由上游以 CC0 1.0 公开。许可全文见同目录 CC0-1.0.txt
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Meta Open Sound
+https://github.com/facebookincubator/Meta-open-sound/tree/a35af6ccc89efbb119778d41d12db03ecafb3889/systems/instruments
+steel.bank   民谣钢弦  Meta Steel Guitar  Vel02         36 个单音
+nylon.bank   古典尼龙弦  Meta Nylon Guitar  Vel01Finger  30 个单音
+piano.bank   立式钢琴  Meta Piano  Vel03                 14 个单音
+
+FreePats · Electric Guitar FSBS
+清音、爵士选自 bridge/small 的单音，各 13 个。
+clean.bank   清音电吉他
+https://github.com/freepats/electric-guitar-FSBS-clean/tree/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91
+jazz.bank    爵士电吉他
+https://github.com/freepats/electric-guitar-FSBS-jazz/tree/9a5430a220725ee26f272f62de1381de8da982ed
+
+选取的单音经过起音裁切、响度调整、尾部淡出及单声道 MP3 编码。
+中间音高由播放器对邻近采样变速移调。绵长模式会交叉淡化并循环余音。
+文件清单、原始文件 SHA-256 和重建脚本位于项目 tools/ 目录。
+以上 CC0 说明仅指乐器录音，不适用于课程、曲谱或其他代码。

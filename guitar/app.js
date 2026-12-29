@@ -199,6 +199,7 @@ function init(s,index=0){
  $('relink').hidden=!s.clip||!!url;
  txt('relink','请重新关联本地音视频「'+(s.clip||'')+'」。课件仍保留谱面和节拍标记。');
  $('mediaBox').hidden=!url;
+ $('monitorBox').hidden=!url;
  if(url){
    const grid=s.kind==='视频'||s.kind==='音频';
    $('tempoBox').hidden=!grid;$('syncBox').hidden=grid;$('detach').hidden=grid;
@@ -207,12 +208,94 @@ function init(s,index=0){
  }
  paint();track();buttonState();pos();store();
 }
-function audio(){
- if(!ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ctx=new C()}
- if(ctx.state==='suspended')ctx.resume().catch(()=>{});
- if(!voice){voice=ctx.createGain();voice.connect(ctx.destination)}
+const instruments = new InstrumentBank();
+let strings, loading = 0, auditionId = 0, wasMuted = false;
+const original = () => url && $('monitor').value === 'original';
+const sustain = () => +$('sustain').value;
+async function loadTone() {
+ const ticket = ++loading, id = $('tone').value;
+ $('retryTone').hidden = true;
+ $('audition').disabled = true;
+ txt('toneState','正在加载采样，暂用合成音');
+ try {
+   await instruments.load(id);
+   if (ticket !== loading) return;
+   txt('toneState',id === 'synth' ? '无需下载' : '实录采样');
+ } catch {
+   if (ticket !== loading) return;
+   txt('toneState','采样不可用，已切换合成音');
+   $('retryTone').hidden = false;
+ } finally {
+   if (ticket === loading) $('audition').disabled = false;
+ }
 }
-function hush(){if(voice){voice.gain.setTargetAtTime(0,ctx.currentTime,.008);const old=voice;setTimeout(()=>old.disconnect(),100);voice=null}}
+function audio(){
+ if(!ctx){
+   const C=window.AudioContext||window.webkitAudioContext;
+   if(!C){say('此浏览器不支持谱面播放');return}
+   ctx=new C();
+ }
+ if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{});
+ if(!voice){
+   voice=ctx.createGain();voice.connect(ctx.destination);
+   strings=new StringPlayer(ctx,voice,instruments);
+ }
+}
+function hush(){
+ ++auditionId;
+ html('audition',ico('play')+'试听');
+ if(!voice)return;
+ strings.silence();
+ voice.gain.setTargetAtTime(0,ctx.currentTime,.008);
+ const old=voice;setTimeout(()=>old.disconnect(),100);
+ voice=null;strings=null;
+}
+function audition(){
+ if(!song)return;
+ if($('audition').textContent==='停止'){hush();return}
+ pause();audio();
+ if(!strings)return;
+ const id=++auditionId;
+ html('audition',ico('pause')+'停止');
+ [6,3,1].forEach((s,i)=>strings.pluck(s,song.tuning[s-1]+song.capo,'',sustain(),i*.22,.88));
+ setTimeout(()=>{if(id===auditionId)hush()},1000*(sustain()+.5));
+}
+$('tone').onchange=()=>{pref('tone',$('tone').value);hush();if(playing)audio();loadTone()};
+$('retryTone').onclick=loadTone;
+$('sustain').onchange=()=>{
+ pref('sustain',$('sustain').value);
+ if($('audition').textContent==='停止'){hush();audition()}
+};
+$('audition').onclick=audition;
+$('monitor').onchange=()=>{
+ if(!original()){wasMuted=media.muted;media.muted=true}
+ else media.muted=wasMuted;
+ hush();hitAt='';
+ if(playing)audio();
+};
+media.onvolumechange=()=>{
+ if(url&&!media.muted&&!original()){
+   $('monitor').value='original';hush();if(playing)audio();
+ }
+};
+// Respect explicit ties even in short mode. Scan only until the next
+// pluck on this string or the playback cap, irrespective of beat subdivision.
+function ringTime(s, midi, effect, duration){
+ const speed=rate()/(url?song.stretch:1);
+ const start=beat().start+hit().at*beat().dur;
+ let len=Math.max(sustain(),(duration||0)/speed,effect==='保持'?6:0);
+ for(let i=idx;i<beats.length&&beats[i].start-start<24*speed;i++){
+   const b=beats[i];
+   for(let j=i===idx?sub+1:0;j<b.hits.length;j++){
+     const group=b.hits[j],note=group.notes.find(n=>n[0]===s);
+     if(!note)continue;
+     if(note[4]!=='延音'||(note[5]??song.tuning[s-1]+song.capo+note[1])!==midi)return len;
+     const span=note[6]||((b.hits[j+1]?.at??1)-group.at)*b.dur;
+     len=Math.max(len,(b.start+b.dur*group.at+span-start)/speed+.2);
+   }
+ }
+ return len;
+}
 function sound(midi,len,amp,tick=false){
  if(!voice)return;
  const start=ctx.currentTime,f=440*2**((midi-69)/12);
@@ -223,7 +306,7 @@ function sound(midi,len,amp,tick=false){
 }
 function fire(){
  if(click&&sub===0)sound(beat().no===1?91:84,.07,.14,true);
- if(url)return;
+ if(original()||!strings)return;
  if(hit().action?.includes('打板'))sound(72,.095,.22);
  if(hit().kick&&voice){
   const at=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
@@ -231,17 +314,22 @@ function fire(){
   g.gain.setValueAtTime(.32,at);g.gain.exponentialRampToValueAtTime(.0001,at+.24);
   o.connect(g);g.connect(voice);o.start(at);o.stop(at+.26);
  }
- const notes=hit().notes;
- for(const [s,f,l,r,x,midi,dur] of notes){
-  if(x==='延音')continue;
-   if(x==='拍弦'){sound(64,.065,.16);continue}
-  const len=f<0?.065:Math.min(3,Math.max(.15,((dur||beat().dur/beat().hits.length)*1.7)/rate()));
-  sound(midi??song.tuning[s-1]+song.capo+Math.max(0,f),len,.17/Math.sqrt(notes.length));
- }
+ const action=hit().action||'',notes=hit().notes.slice();
+ const spread=action.includes('琶音')?.035:notes.some(n=>n[4]==='扫弦')?.012:0;
+ if(spread)notes.sort((a,b)=>action.includes('回扫')?a[0]-b[0]:b[0]-a[0]);
+ notes.forEach(([s,f,l,r,x,pitch,dur],i)=>{
+   if(f<0||x==='闷音'||x==='拍弦'){
+     strings.damp(s);
+     sound(x==='拍弦'?64:51,.065,.16);
+     return;
+   }
+   const midi=pitch??song.tuning[s-1]+song.capo+f;
+   strings.pluck(s,midi,x,ringTime(s,midi,x,dur),i*spread,1/Math.pow(notes.length,.22));
+ });
 }
 function sync(){if(url&&media.readyState)media.currentTime=clamp(song.offset+t*song.stretch,0,media.duration)}
-function pause(){
- playing=false;cancelAnimationFrame(raf);if(!media.paused)media.pause();hush();buttonState();if(song)pos();
+function pause(letRing=false){
+ playing=false;cancelAnimationFrame(raf);if(!media.paused)media.pause();if(!letRing)hush();buttonState();if(song)pos();
 }
 function locate(x,doSound=false){
  t=clamp(x,0,total);
@@ -256,7 +344,7 @@ function locate(x,doSound=false){
 }
 function goto(i,j=0,preview=false){
  pause();i=clamp(i,0,beats.length-1);locate(beats[i].start+beats[i].dur*beats[i].hits[j].at);
- sync();pos();if(preview&&!url){audio();fire()}
+ sync();pos();if(preview&&!original()){audio();fire()}
 }
 function bounds(){
  if(one)return [beat().start,endOf(idx)];
@@ -267,15 +355,15 @@ function frame(){
  if(!playing)return;
  let x=url?(media.currentTime-song.offset)/song.stretch:origin+(performance.now()-last)*rate()/1000;
  if(x>=limit-.0005||(url&&media.ended)){
-   if(loop&&!one){x=origin=cycleStart;last=performance.now();hitAt='';t=x;sync();if(url&&media.paused)media.play().catch(problem)}
-   else{const i=idx;pause();if(one)goto(i);else{locate(limit);pos()}return}
+   if(loop&&!one){strings?.silence();x=origin=cycleStart;last=performance.now();hitAt='';t=x;sync();if(url&&media.paused)media.play().catch(problem)}
+   else{const i=idx;pause(!one);if(one)goto(i);else{locate(limit);pos()}return}
  }
  if(x>=0)locate(x,true);
  raf=requestAnimationFrame(frame);
 }
 let cycleStart=0;
 function play(native=false){
- audio();
+ hush();audio();
  if(t>=total-.002)locate(0);
  if(one&&!native)locate(beat().start);
  [cycleStart,limit]=bounds();
@@ -325,7 +413,10 @@ function choose(accept,process){
  p.click();
 }
 function unload(){
- pause();session++;clipDuration=0;media.removeAttribute('src');media.load();
+ pause();
+ if(!original()&&url)media.muted=wasMuted;
+ $('monitor').value='original';
+ session++;clipDuration=0;media.removeAttribute('src');media.load();
  if(url)URL.revokeObjectURL(url);url='';
  $('mediaBox').classList.remove('fold');txt('fold','收起画面');
 }
@@ -379,6 +470,7 @@ async function clipFile(f,create){
 media.onloadedmetadata=()=>{if(url&&song){clipDuration=media.duration;sync()}};
 media.onplay=()=>{if(!playing&&url)play(true)};
 media.onpause=()=>{if(playing&&media.paused&&!media.ended)pause()};
+media.onseeking=()=>{if(playing&&Math.abs(media.currentTime-song.offset-t*song.stretch)>.12){strings?.silence();hitAt=''}};
 media.onseeked=()=>{if(!playing&&url){locate((media.currentTime-song.offset)/song.stretch);pos()}};
 media.onratechange=()=>{if([...$('speed').options].some(o=>+o.value===media.playbackRate))for(const o of $('speed').options)if(+o.value===media.playbackRate)$('speed').value=o.value};
 $('attach').onclick=()=>{pause();choose('video/*,audio/*',f=>clipFile(f,false))};
@@ -490,7 +582,7 @@ function techniqueDialog(){
  const special=beats.map((b,i)=>({i,b,labels:[...new Set([b.technique,...b.hits.flatMap(h=>[h.kick?'＋ 打底鼓':'',...h.notes.map(n=>n[4])])].filter(Boolean))]})).filter(o=>o.labels.length||o.b.warning);
  dialog('技巧讲解',(song.intro?'<p>'+esc(song.intro)+'</p>':'')+
  '<div class="techCard"><strong>＋　打底鼓</strong><p>常用做法是放松右腕，让掌根在琴桥后方的面板上轻触一下，马上回弹。先找短而低的「咚」声。</p><p>和拨弦在同一位置时，让掌根落下和手指离弦同时发生。只标「＋」时，单独敲击即可。</p><p>从轻敲开始，避开琴桥和拾音器。拍弦靠琴弦撞击品丝发声，和敲面板的音色不同。</p></div>'+
- (zhiwo()?'<div class="techCard"><strong>第 5 小节 · 两次敲击</strong><p>第 2 拍最后一格约 12.49 秒，掌根在弦上方的面板打出底鼓。第 3 拍约 12.67 秒，左手敲到六弦相对 12 品并滑离，同时右手拍板。</p><button id="goKick">半速循环第 2–3 拍</button></div><p class="hint">H 击弦　P 勾弦　sl 滑音　◇ 泛音　Ⓣ 点弦　× 拍弦　≈ 琶音　↓↑ 扫弦方向。星号按视频动作解释为拍板。指序为建议，合成音仅提示音高与节奏。</p>':'')+
+ (zhiwo()?'<div class="techCard"><strong>第 5 小节 · 两次敲击</strong><p>第 2 拍最后一格约 12.49 秒，掌根在弦上方的面板打出底鼓。第 3 拍约 12.67 秒，左手敲到六弦相对 12 品并滑离，同时右手拍板。</p><button id="goKick">半速循环第 2–3 拍</button></div><p class="hint">H 击弦　P 勾弦　sl 滑音　◇ 泛音　Ⓣ 点弦　× 拍弦　≈ 琶音　↓↑ 扫弦方向。星号按视频动作解释为拍板。指序为建议，谱面演奏用于跟练，特殊奏法请对照原片。</p>':'')+
  (location.protocol!=='file:'?'<button id="kickPractice" class="primary">练习底鼓与拨弦</button>':'')+
  (special.length?'<b>本曲技巧与注意事项</b>':'')+special.map(o=>'<button class="choice" data-beat="'+o.i+'"><span><b>'+o.b.bar+' 小节 '+o.b.no+' 拍　'+esc(o.labels.join(' · ')||'注意事项')+'</b><span class="hint">'+esc(o.b.warning||o.b.memo||'跳到这一拍')+'</span></span></button>').join(''));
  $('body').querySelectorAll('[data-beat]').forEach(btn=>btn.onclick=()=>{closeDialog();goto(+btn.dataset.beat)});
@@ -522,8 +614,13 @@ async function library(){
  };
 }
 $('shelf').onclick=()=>library().catch(problem);
-$('how').onclick=()=>dialog('跟练方法','<b>整曲逐拍</b><p>导入带弦号的谱后，按 → 切到下一拍，← 返回，空格播放或暂停。选「单拍」后播放到本拍结尾自动停下。点击分组查看一拍里的不同动作。</p><b>原片对照</b><p>已有谱子时点「配音视频」。在播放器找到第一个音，用「取当前时间」设首拍。只有视频时从「导入乐曲」进入，先按原速设 BPM 和拍号。固定节拍对自由速度可能漂移。</p><b>指法标记</b><p>指板最上为 1 弦，圈内数字为左手指序，0 为空弦。谱上的数字才是品位。指法建议可在本拍编辑，试听为合成音高提示，未模拟全部奏法。配视频后以文件原声为准。</p><b>循环难点</b><p>设 A 后选中末拍设 B，两端都包含在循环内。直接按「循环」可重复当前小节。曲库仅在此浏览器保存。</p><p class="hint">乐谱读取使用 alphaTab 1.10.0 · <a href="alphaTab-LICENSE.txt" target="_blank" rel="noopener">MPL 2.0</a> · <a href="https://www.npmjs.com/package/@coderline/alphatab/v/1.10.0" target="_blank" rel="noopener noreferrer">源程序</a></p>');
+$('how').onclick=()=>dialog('跟练方法','<b>整曲逐拍</b><p>导入带弦号的谱后，按 → 切到下一拍，← 返回，空格播放或暂停。选「单拍」后播放到本拍结尾自动停下。点击分组查看一拍里的不同动作。</p><b>原片对照</b><p>已有谱子时点「配音视频」。在播放器找到第一个音，用「取当前时间」设首拍。只有视频时从「导入乐曲」进入，先按原速设 BPM 和拍号。固定节拍对自由速度可能漂移。</p><b>指法标记</b><p>指板最上为 1 弦，圈内数字为左手指序，0 为空弦。谱上的数字才是品位。指法建议可在本拍编辑。</p><b>音色与延音</b><p>「试听」依次弹六、三、一弦。短促方便听清落点，自然保留琴弦余音，绵长适合慢练。不同弦能同时延续，同弦换音或拍弦会收住前音。特殊奏法为近似演示。</p><p>配音视频后默认播放文件原声，切到「谱面演奏」可保留画面，听选定音色。纯视频课需先录入弦位。<a href="audio/SOURCES.txt" target="_blank" rel="noopener">采样来源与许可</a></p><b>循环难点</b><p>设 A 后选中末拍设 B，两端都包含在循环内。直接按「循环」可重复当前小节。曲库仅在此浏览器保存。</p><p class="hint">乐谱读取使用 alphaTab 1.10.0 · <a href="alphaTab-LICENSE.txt" target="_blank" rel="noopener">MPL 2.0</a> · <a href="https://www.npmjs.com/package/@coderline/alphatab/v/1.10.0" target="_blank" rel="noopener noreferrer">源程序</a></p>');
 (async()=>{
+ for(const id of ['tone','sustain']){
+   const value=pref(id);
+   if([...$(id).options].some(o=>o.value===value))$(id).value=value;
+ }
+ loadTone();
  const r=pref('rate');if([...$('speed').options].some(o=>o.value===r))$('speed').value=r;
  await ready;let saved;
  try{saved=await record('scores','get',pref('last')||'study-v1')}catch{}
