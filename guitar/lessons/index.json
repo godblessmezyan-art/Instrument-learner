@@ -1,0 +1,23 @@
+{
+  "format": "xianxu-catalog-1",
+  "courses": [
+    {
+      "slug": "zhiwo",
+      "title": "知我 · 成风LL 指弹版",
+      "version": 1,
+      "subtitle": "整曲 · 98 小节 · 84 BPM · 变调夹 1 品"
+    },
+    {
+      "slug": "legato",
+      "title": "击弦与勾弦",
+      "version": 1,
+      "subtitle": "连音专项 · 2 小节 · 左手发声"
+    },
+    {
+      "slug": "kick",
+      "version": 1,
+      "title": "底鼓与双音配合",
+      "subtitle": "专项练习 · 2 小节 · 打板与拨弦"
+    }
+  ]
+}

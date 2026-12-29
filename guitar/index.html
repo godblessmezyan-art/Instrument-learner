@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+ <meta name="theme-color" content="#f5f5ef">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+ <title>弦序 · 指弹练习室</title>
+ <link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
+ <script src="score.js" defer></script><script src="app.js" defer></script>
+</head>
+<body>
+<header><nav class="wrap">
+ <div class="brand"><img src="mark.svg" width="36" height="36" alt="">弦序<span>指弹练习室</span></div>
+ <div class="row"><button id="shelf" class="quiet" data-icon="books">课程库</button><button id="add" class="primary" data-icon="plus">导入乐曲</button></div>
+</nav></header>
+<main class="wrap">
+ <section class="song">
+  <div><div id="source" class="overline"></div><h1 id="title"></h1><div class="row meta" id="meta"></div></div>
+  <div class="row"><button id="tips" data-icon="books">技巧讲解</button><button id="attach" data-icon="video">配视频</button><button id="save" data-icon="save">导出课件</button></div>
+ </section>
+ <section class="focusLine" id="studyLine" hidden><span>成风LL 版 · 指序为练习建议</span><div class="row"><button id="quick5">第 5 小节打底鼓</button><button id="quick13">两拍过门</button><button id="quick83">三连音</button><button id="quick92">尾奏</button></div></section>
+ <section id="mediaBox" hidden>
+  <video id="media" preload="auto" playsinline controls></video>
+  <div class="alignment"><b id="clip"></b><div class="row"><span>首拍位置</span><input type="number" min="0" step="0.01" id="offset" value="0" aria-label="首拍秒数">秒<button id="align">取当前时间</button></div>
+  <div class="row" id="tempoBox"><label for="tempo">原速 BPM</label><input id="tempo" type="number" min="30" max="300" step="0.1"><button id="tap">点按测速</button><select id="meter" aria-label="每小节拍数"><option value="2">2/4</option><option value="3">3/4</option><option value="4" selected>4/4</option><option value="6">6/4</option></select></div>
+  <div class="row" id="syncBox"><label for="stretch">全曲时长比例</label><input id="stretch" type="number" min="25" max="400" step="0.1" value="100">%<button id="fit">铺满剩余时长</button></div>
+  <div class="row"><button id="fold" class="link">收起画面</button><button id="detach" class="link">移除配套音视频</button></div>
+  </div>
+ </section>
+ <div id="relink" hidden></div>
+ <section class="studio">
+  <div class="finger">
+   <div class="panelTop"><h2>吉他指板</h2><span id="neckInfo"></span></div>
+   <svg id="neck" role="img" aria-label="当前按弦位置"></svg>
+   <div class="panelTop guide"><span><i></i>数字为左手指序</span><span>1 食指　2 中指　3 无名指　4 小指</span></div>
+  </div>
+  <section class="coach panel">
+   <div class="panelTop"><span id="where" class="overline"></span><button class="link" id="edit" data-icon="pen">编辑本拍</button></div>
+   <div id="gesture"></div><div id="special" hidden></div><div id="advice"></div><div id="caution" hidden></div>
+   <div id="subs" class="row"></div>
+  </section>
+ </section>
+ <section class="panel sheet">
+  <div class="panelTop"><div class="row"><h2>六线谱</h2><span id="barLabel"></span></div>
+   <div class="row"><button id="backBar" class="small" data-icon="left" aria-label="上一小节"></button><select id="jump" aria-label="跳转小节"></select><button id="nextBar" class="small" data-icon="right" aria-label="下一小节"></button></div>
+  </div>
+  <div id="tab"></div>
+  <div class="panelTop tabFoot"><span>数字为品位　<b>＋ 底鼓　＊ 拍板　× 拍弦</b></span><span id="legend">右手　P 拇指　i 食指　m 中指　a 无名指</span></div>
+ </section>
+ <details id="plan" class="panel">
+  <summary>整曲进度 <span id="stats"></span></summary>
+  <div id="barMap"></div>
+  <div class="row"><button id="learn" data-icon="check">本小节已掌握</button><button id="unlearned">跳到未掌握</button></div>
+ </details>
+ <footer>导入的文件、笔记和练习进度保存在本机浏览器。换设备前请导出课件，音视频需另存。<button class="link" id="how">使用帮助</button></footer>
+</main>
+<section id="dock" aria-label="练习控制">
+ <div class="wrap">
+  <div class="track"><span id="clock"></span><input type="range" id="seek" min="0" value="0" step="0.005" aria-label="整曲进度"><span id="end"></span></div>
+  <div class="transport">
+   <div class="row loop"><button id="aPoint" title="当前拍设为循环起点">设 A</button><button id="bPoint" title="含当前拍在内的循环终点">设 B</button><button id="repeat" data-icon="repeat">循环</button><button id="clear" class="quiet small" aria-label="清空循环区间" data-icon="x" hidden></button></div>
+   <div class="row playback">
+    <button id="prev" data-icon="prev" aria-label="上一拍" title="上一拍 ←"></button>
+    <button id="play" aria-label="播放或暂停" title="播放或暂停 空格"></button>
+    <button id="next" data-icon="next" aria-label="下一拍" title="下一拍 →"></button>
+   </div>
+   <div class="row rates"><button id="single" title="每次播放一拍后停下">单拍</button><button id="tick" data-icon="tick" aria-label="节拍器" title="节拍器"></button><select id="speed" aria-label="播放速度"><option value=".25">0.25×</option><option value=".4">0.4×</option><option value=".5">0.5×</option><option value=".6">0.6×</option><option value=".75" selected>0.75×</option><option value=".9">0.9×</option><option value="1">1.0×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></div>
+  </div>
+ </div>
+</section>
+<dialog id="modal"><div class="panelTop"><h2 id="modalTitle"></h2><button id="close" class="quiet small" data-icon="x" aria-label="关闭"></button></div><div id="body"></div></dialog>
+<input id="picker" type="file" hidden>
+<div id="toast" role="status" hidden></div>
+</body></html>

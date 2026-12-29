@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "弦序 · 模型输出课件",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "title",
+    "bpm",
+    "bars"
+  ],
+  "properties": {
+    "format": {
+      "const": "xianxu-lesson-1"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 130
+    },
+    "intro": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "bpm": {
+      "$ref": "#/$defs/tempo"
+    },
+    "capo": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 30,
+      "default": 0
+    },
+    "tuning": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 127
+      },
+      "minItems": 6,
+      "maxItems": 6,
+      "default": [
+        64,
+        59,
+        55,
+        50,
+        45,
+        40
+      ]
+    },
+    "bars": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30000,
+      "items": {
+        "$ref": "#/$defs/bar"
+      }
+    }
+  },
+  "$defs": {
+    "tempo": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 480
+    },
+    "bar": {
+      "type": "object",
+      "required": [
+        "beats"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "section": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "meter": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]?/(1|2|4|8|16|32)$"
+        },
+        "bpm": {
+          "$ref": "#/$defs/tempo"
+        },
+        "beats": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/tab"
+              },
+              {
+                "$ref": "#/$defs/beat"
+              }
+            ]
+          }
+        },
+        "chords": {
+          "type": "string",
+          "maxLength": 120
+        }
+      }
+    },
+    "tab": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "弦号-品位，可加 :左指右指 和 ~技巧。& 合奏，/ 分组，+ 底鼓，- 空拍。由 course-check.cjs 进一步验证。"
+    },
+    "beat": {
+      "type": "object",
+      "required": [
+        "tab"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tab": {
+          "$ref": "#/$defs/tab"
+        },
+        "explain": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "technique": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "warning": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 600
+        },
+        "positions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 1
+          },
+          "uniqueItems": true
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "maxItems": 12
+        }
+      }
+    }
+  }
+}

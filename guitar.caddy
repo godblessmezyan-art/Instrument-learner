@@ -1,0 +1,15 @@
+handle /guitar {
+ redir * /guitar/ 308
+}
+handle_path /guitar/* {
+ root * /srv/guitar/current
+ encode zstd gzip
+ header {
+  X-Content-Type-Options "nosniff"
+  Referrer-Policy "no-referrer"
+  X-Frame-Options "DENY"
+  Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  Cache-Control "no-cache"
+ }
+ file_server
+}

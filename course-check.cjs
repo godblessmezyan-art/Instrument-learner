@@ -1,0 +1,12 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const context=vm.createContext({});
+const folder=path.join(__dirname,'guitar');
+const library=fs.readFileSync(path.join(folder,'score.js'),'utf8');
+const model=fs.readFileSync(process.argv[2]||path.join(folder,'lessons','kick.json'),'utf8').replace(/^\uFEFF/,'');
+const obj=JSON.parse(model);
+if(obj.format!=='xianxu-lesson-1'||typeof obj.title!=='string'||!obj.title.trim())throw Error('需要公开课件格式 xianxu-lesson-1');
+context.input=model;
+const song=vm.runInContext(library+'\nScore.lesson(JSON.parse(input))',context,{timeout:8000});
+if(song.beats.length===0||song.beats.length>30000)throw Error('课件拍数不正确');
+console.log(JSON.stringify({title:song.title,measures:song.beats.at(-1).bar,beats:song.beats.length,kicks:song.beats.filter(b=>b.hits.some(h=>h.kick)).length}));

@@ -1,0 +1,32 @@
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.ppk
+*.key
+*.pfx
+*.p12
+id_rsa
+id_ed25519
+.ssh/
+
+# Personal practice files
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.mp3
+*.wav
+*.flac
+*.m4a
+*-弦序.json
+
+# Development artifacts
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+*.log
+.DS_Store
+Thumbs.db
