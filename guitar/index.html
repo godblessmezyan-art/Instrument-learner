@@ -6,7 +6,7 @@
  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
  <title>弦序 · 指弹练习室</title>
  <link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
- <script src="score.js" defer></script><script src="engine.js" defer></script><script src="app.js" defer></script>
+ <script src="score.js" defer></script><script src="engine.js" defer></script><script src="moves.js" defer></script><script src="app.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -45,6 +45,7 @@
    <div class="panelTop"><span id="where" class="overline"></span><button class="link" id="edit" data-icon="pen">编辑本拍</button></div>
    <div id="gesture"></div><div id="special" hidden></div><div id="advice"></div><div id="caution" hidden></div>
    <div id="subs" class="row"></div>
+   <div id="moveShortcuts" class="moveLinks" hidden></div>
   </section>
  </section>
  <section class="panel sheet">
@@ -52,7 +53,7 @@
    <div class="row"><button id="backBar" class="small" data-icon="left" aria-label="上一小节"></button><select id="jump" aria-label="跳转小节"></select><button id="nextBar" class="small" data-icon="right" aria-label="下一小节"></button></div>
   </div>
   <div id="tab"></div>
-  <div class="panelTop tabFoot"><span>数字为品位　<b>＋ 底鼓　＊ 拍板　× 拍弦</b></span><span id="legend">右手　P 拇指　i 食指　m 中指　a 无名指</span></div>
+  <div class="panelTop tabFoot"><div class="moveGuide">点击符号看图解<div class="moveLinks" id="moveLegend"></div></div><span id="legend">数字为品位　右手　P 拇指　i 食指　m 中指　a 无名指</span></div>
  </section>
  <details id="plan" class="panel">
   <summary>整曲进度 <span id="stats"></span></summary>
@@ -76,6 +77,16 @@
  </div>
 </section>
 <dialog id="modal"><div class="panelTop"><h2 id="modalTitle"></h2><button id="close" class="quiet small" data-icon="x" aria-label="关闭"></button></div><div id="body"></div></dialog>
+<dialog id="moves" aria-labelledby="moveTitle">
+ <div class="panelTop moveHead"><h2 id="moveTitle"></h2><button id="moveClose" class="quiet small" data-icon="x" aria-label="关闭动作图解" autofocus></button></div>
+ <div id="moveContent" tabindex="0">
+  <div id="moveHere"><strong id="moveTime"></strong><p id="moveCue"></p></div>
+  <div class="panelTop moveCaption"><span>成风LL《知我》· 右手示范</span><button id="moveZoom" class="link">放大图片</button></div>
+  <ol id="moveSteps"></ol>
+  <p id="moveCheck"></p>
+ </div>
+ <div class="moveFoot"><span>黄圈标出发力部位</span><button id="movePractice" class="primary">半速循环本拍</button><button id="moveDone">返回</button></div>
+</dialog>
 <input id="picker" type="file" hidden>
 <div id="toast" role="status" hidden></div>
 </body></html>

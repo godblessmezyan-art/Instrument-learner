@@ -46,7 +46,7 @@ const noteName=n=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B
 const ln={'1':'食指','2':'中指','3':'无名指','4':'小指',T:'拇指'},rn={P:'拇指',i:'食指',m:'中指',a:'无名指',e:'小指'};
 const right=s=>['','a','m','i','P','P','P'][s];
 const zhiwo=()=>song.title.includes('知我')&&bars.length===98;
-const hitLabel=h=>(h.action||'').split('、').filter(Boolean).map(v=>({底鼓:'＋',打板:'＊',下扫:'↓',回扫:'↑',击弦:'H',勾弦:'P',滑入:'sl',拍弦:'X',点弦:'Ⓣ',琶音:'≈',泛音:'◇'}[v]||'')).join('');
+const hitLabel=h=>(h.action||'').split('、').filter(Boolean).map(v=>({底鼓:'＋',打板:'＊',拍板:'＊',下扫:'↓',回扫:'↑',击弦:'H',勾弦:'P',滑入:'sl',拍弦:'X',点弦:'Ⓣ',琶音:'≈',泛音:'◇'}[v]||'')).join('');
 function studyAt(bar,no=1,through=0){
  if(!bars[bar-1])return;
  const span=bars[bar-1];A=B=null;one=loop=false;
@@ -77,7 +77,7 @@ function coach(){
  const silent=song.kind==='视频'||song.kind==='音频';
  const fx=[...new Set(ns.map(n=>n.x).filter(Boolean))];
  const action=hit().action||'';
- const heading=action?(''+action.replace('底鼓','打底鼓').replaceAll('、',' · ')):hit().kick?(n?'打底鼓 · 同时拨弦':'打底鼓'):n?(fx.join(' · ')||(n>1?'同时拨 '+n+' 根弦':ns[0].f<0?'哑音':ns[0].f===0?'拨空弦':'单音')):silent?'对照原片练习':'休止或保持前音';
+ const heading=action?(''+action.replace('底鼓','打底鼓').replace('打板','拍板').replaceAll('、',' · ')):hit().kick?(n?'打底鼓 · 同时拨弦':'打底鼓'):n?(fx.join(' · ')||(n>1?'同时拨 '+n+' 根弦':ns[0].f<0?'哑音':ns[0].f===0?'拨空弦':'单音')):silent?'对照原片练习':'休止或保持前音';
  const sec=b.start+hit().at*b.dur;
  const stamp=Math.floor(sec/60)+':'+(sec%60).toFixed(2).padStart(5,'0');
  const hand=o=>o.x==='扫弦'?(action.includes('回扫')?'回扫':'下扫'):o.x==='点弦'?'左手发音':o.x==='拍弦'?'拇指拍弦':['击弦','勾弦','滑入','延音'].includes(o.x)?'不重拨':o.R+' '+rn[o.R];
@@ -91,6 +91,9 @@ function coach(){
  $('caution').hidden=!warning;txt('caution','注意　'+warning);
  const tip=kick?'右手掌根轻敲琴桥后方的面板，落下后立即回弹。':fx.map(x=>tips[x]||extra[x]).find(Boolean)||(n>1?'先摆好左手，再让右手各指同时离弦。放轻低音，听清最高音。':n?'指尖靠近品丝，拨完听音是否干净。':silent?'用「编辑本拍」补入弦位、指法或换把提示。':'保持节奏，留意前音的时值。');
  txt('advice',(b.memo||tip)+(ns.some(n=>n.guess)&&!zhiwo()?'\n未标指法由程序建议，可编辑。':''));
+ const guides=Moves.kinds(hit());
+ $('moveShortcuts').hidden=!guides.length;
+ html('moveShortcuts',guides.length?Moves.chips(guides,idx,sub)+'<span>查看动作图解</span>':'');
  html('subs',b.hits.length<2?'':b.hits.map((h,j)=>'<button data-sub="'+j+'" class="'+(j===sub?'on':'')+'">'+(j+1)+' 组 '+esc(hitLabel(h))+'</button>').join(''));
 }
 function neck(){
@@ -124,9 +127,12 @@ function sheet(){
  const bar=beat().bar, count=width>=660&&bars.length>1?2:1,first=Math.floor((bar-1)/count)*count;
  const page=bars.slice(first,first+count);
  const w=(width-14*(page.length-1))/page.length;
+ const stacked=page.some(g=>beats.slice(g.first,g.last+1).some(b=>b.hits.some(h=>h.kick&&Moves.board(h))));
+ const height=stacked?199:172;
  el.innerHTML=page.map((group,k)=>{
   const len=group.last-group.first+1,left=29,d=(w-left-4)/len;
-  let a='<svg viewBox="0 0 '+w+' 162" role="group" aria-label="第 '+(first+k+1)+' 小节"><text x="1" y="16" fill="#527268" font-size="12">'+(first+k+1)+'</text>';
+  const markers=[];
+  let a='<svg viewBox="0 0 '+w+' '+height+'" style="height:'+height+'px" role="group" aria-label="第 '+(first+k+1)+' 小节"><text x="1" y="16" fill="#527268" font-size="12">'+(first+k+1)+'</text>';
   for(let s=1;s<=6;s++){
    const y=38+(s-1)*19;
    a+='<text x="7" y="'+(y+4)+'" font-size="12" fill="#637971">'+s+'</text><path d="M'+left+' '+y+'H'+(w-3)+'" stroke="#98aba2" stroke-width="'+(.56+.14*s)+'"/>';
@@ -134,7 +140,7 @@ function sheet(){
   a+='<path d="M'+left+' 38v95M'+(w-3)+' 38v95" stroke="#546a63" stroke-width="1.5"/>';
   for(let i=group.first;i<=group.last;i++){
    const b=beats[i],x=left+(i-group.first)*d,here=idx===i,between=A!==null&&B!==null&&i>=A&&i<=B;
-   a+='<g class="beat '+(here?'current':'')+'" role="button" tabindex="0" aria-label="第 '+b.bar+' 小节第 '+b.no+' 拍" data-index="'+i+'"><rect class="target" x="'+(x+1)+'" y="0" width="'+(d-2)+'" height="159" rx="7" fill="'+(between?'#fcf1da':'transparent')+'" fill-opacity=".72"/>';
+   a+='<g class="beat '+(here?'current':'')+'" role="button" tabindex="0" aria-label="第 '+b.bar+' 小节第 '+b.no+' 拍" data-index="'+i+'"><rect class="target" x="'+(x+1)+'" y="0" width="'+(d-2)+'" height="'+(height-3)+'" rx="7" fill="'+(between?'#fcf1da':'transparent')+'" fill-opacity=".72"/>';
    if(i!==group.first)a+='<path d="M'+x+' 27v115" stroke="#b9c9c2" stroke-dasharray="2 5"/>';
    a+='<text x="'+(x+d/2)+'" y="17" text-anchor="middle" fill="'+(here?'#106755':'#64746e')+'" font-weight="600" font-size="12">'+(A===i?'A ':'')+b.no+(B===i?' B':'')+'</text>';
    b.hits.forEach((h,j)=>{
@@ -142,13 +148,18 @@ function sheet(){
     const minRoom=Math.min(10,gap*.48);
     const cx=x+(b.hits.length===1?d*.5:Math.min(d-minRoom-(b.hits.length-1-j)*2*minRoom,Math.max(minRoom+j*2*minRoom,d*h.at+minRoom)));
     if(active)a+='<rect x="'+(cx-1)+'" width="2" y="24" height="118" fill="#157962" opacity=".35"/>';
-    for(const [s,f] of h.notes){
+    for(const note of h.notes){
+     const [s,f]=note;
+     if(Moves.slap(note,h)){
+       markers.push({kind:'slap',i,j,x:cx,y:38+19*(s-1)});
+       continue;
+     }
      const y=38+19*(s-1),r=Math.min(9,gap/2);
      a+='<rect x="'+(cx-r)+'" y="'+(y-9)+'" width="'+r*2+'" height="18" rx="6" fill="'+(active?'#106755':'#fff')+'"/><text x="'+cx+'" y="'+(y+4.8)+'" font-size="'+Math.min(14,r*1.6)+'" font-weight="650" text-anchor="middle" fill="'+(active?'white':'#223a33')+'">'+(f<0?'×':f)+'</text>';
     }
-    if(h.kick)a+='<circle cx="'+cx+'" cy="150" r="7" fill="#a64b14"/><path d="M'+(cx-4)+' 150h8m-4-4v8" stroke="white" stroke-width="1.8"/>';
-    const board=h.action?.includes('打板');
-    if(board)a+='<text x="'+cx+'" y="'+(h.kick?117:157)+'" font-size="16" fill="#a64b14" text-anchor="middle">＊</text>';
+    const board=Moves.board(h);
+    if(h.kick)markers.push({kind:'kick',i,j,x:cx,y:155});
+    if(board)markers.push({kind:'board',i,j,x:cx,y:h.kick?182:155});
     const tag=hitLabel(h).replace(/[＋＊X]/g,'');
     if(tag)a+='<text x="'+cx+'" y="29" text-anchor="middle" class="symbolTag">'+esc(tag)+'</text>';
     if(!h.notes.length&&!h.kick&&!board)a+='<text x="'+cx+'" y="91" text-anchor="middle" font-size="13" fill="#899d95">–</text>';
@@ -156,7 +167,15 @@ function sheet(){
     a+='<path d="M'+cx+' 144v7" stroke="#81948c" stroke-width="1.5"/>';
    });
    a+='</g>';
-  }return '<div>'+a+'</svg></div>';
+  }
+  for(const m of markers){
+    let room=32;
+    for(const other of markers){
+      if(m!==other&&Math.abs(m.y-other.y)<18)room=Math.min(room,Math.abs(m.x-other.x));
+    }
+    a+=Moves.mark(m.kind,m.i,m.j,m.x,m.y,room);
+  }
+  return '<div>'+a+'</svg></div>';
  }).join('');
 }
 function map(){
@@ -307,7 +326,7 @@ function sound(midi,len,amp,tick=false){
 function fire(){
  if(click&&sub===0)sound(beat().no===1?91:84,.07,.14,true);
  if(original()||!strings)return;
- if(hit().action?.includes('打板'))sound(72,.095,.22);
+ if(Moves.board(hit()))sound(72,.095,.22);
  if(hit().kick&&voice){
   const at=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
   o.frequency.setValueAtTime(165,at);o.frequency.exponentialRampToValueAtTime(55,at+.08);
@@ -391,14 +410,15 @@ $('bPoint').onclick=()=>{pause();if(A===null)A=bars[beat().bar-1].first;B=idx;if
 $('clear').onclick=()=>{pause();loop=false;A=B=null;sheet();buttonState();track()};
 $('repeat').onclick=()=>{pause();loop=!loop;if(loop){one=false;if(A===null||B===null){A=bars[beat().bar-1].first;B=bars[beat().bar-1].last}goto(A)}buttonState();sheet();track()};
 $('subs').onclick=e=>{const b=e.target.closest('[data-sub]');if(b)goto(idx,+b.dataset.sub,true)};
-$('tab').onclick=e=>{const b=e.target.closest('[data-index]');if(b)goto(+b.dataset.index,0,true)};
-$('tab').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();const i=e.target.dataset.index;if(i!=null){goto(+i,0,true);$('tab').querySelector('[data-index="'+i+'"]')?.focus()}}};
+Moves.init();
+$('tab').onclick=e=>{if(Moves.openFrom(e))return;const b=e.target.closest('[data-index]');if(b)goto(+b.dataset.index,0,true)};
+$('tab').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(Moves.openFrom(e))return;const i=e.target.dataset.index;if(i!=null){goto(+i,0,true);$('tab').querySelector('[data-index="'+i+'"]')?.focus()}}};
 $('plan').ontoggle=()=>{if(song)map()};
 $('barMap').onclick=e=>{if(e.target.dataset.jump)goto(bars[+e.target.dataset.jump].first)};
 $('learn').onclick=()=>{const n=beat().bar; song.learned=song.learned.includes(n)?song.learned.filter(p=>p!==n):[...song.learned,n];map();store()};
 $('unlearned').onclick=()=>{let k=bars.findIndex((_,j)=>!song.learned.includes(j+1)&&j+1>beat().bar);if(k<0)k=bars.findIndex((_,j)=>!song.learned.includes(j+1));if(k<0)say('所有小节都已掌握');else goto(bars[k].first)};
 window.addEventListener('keydown',e=>{
- if(!song||$('modal').open||/INPUT|SELECT|TEXTAREA|VIDEO/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(!song||$('modal').open||$('moves').open||/INPUT|SELECT|TEXTAREA|VIDEO/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.key===' '&&e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible'))return;
  if(e.key===' ')toggle();else if(e.key==='ArrowLeft')goto(idx-1,0,true);else if(e.key==='ArrowRight')goto(idx+1,0,true);else return;
  e.preventDefault();
@@ -547,7 +567,12 @@ $('edit').onclick=()=>{
   try{
    if($('pattern').value!==raw){
      const newHits=Score.parseBeat($('pattern').value);
-     if(b.hits.length===newHits.length)newHits.forEach((h,i)=>{h.at=b.hits[i].at;if(Score.notation([{notes:h.notes}])===Score.notation([{notes:b.hits[i].notes}]))h.notes=b.hits[i].notes});
+     if(b.hits.length===newHits.length)newHits.forEach((h,i)=>{h.at=b.hits[i].at;
+       if(Moves.board(b.hits[i]))h.action='打板';
+       if(Score.notation([{notes:h.notes}])===Score.notation([{notes:b.hits[i].notes}])){
+         h.notes=b.hits[i].notes;
+         h.action=[...(h.kick?['底鼓']:[]),...(b.hits[i].action||'').split('、').filter(x=>x&&x!=='底鼓')].join('、');
+       }});
      b.hits=newHits;
    }
    b.technique=$('tech').value.trim();b.warning=$('warn').value.trim();
@@ -579,9 +604,9 @@ async function course(c){
  await openSong(s,false);
 }
 function techniqueDialog(){
- const special=beats.map((b,i)=>({i,b,labels:[...new Set([b.technique,...b.hits.flatMap(h=>[h.kick?'＋ 打底鼓':'',...h.notes.map(n=>n[4])])].filter(Boolean))]})).filter(o=>o.labels.length||o.b.warning);
+ const special=beats.map((b,i)=>({i,b,labels:[...new Set([b.technique,...b.hits.flatMap(h=>[h.kick?'＋ 打底鼓':'',Moves.board(h)?'＊ 拍板':'',...h.notes.map(n=>n[4])])].filter(Boolean))]})).filter(o=>o.labels.length||o.b.warning);
  dialog('技巧讲解',(song.intro?'<p>'+esc(song.intro)+'</p>':'')+
- '<div class="techCard"><strong>＋　打底鼓</strong><p>常用做法是放松右腕，让掌根在琴桥后方的面板上轻触一下，马上回弹。先找短而低的「咚」声。</p><p>和拨弦在同一位置时，让掌根落下和手指离弦同时发生。只标「＋」时，单独敲击即可。</p><p>从轻敲开始，避开琴桥和拾音器。拍弦靠琴弦撞击品丝发声，和敲面板的音色不同。</p></div>'+
+ '<b>打击技巧 · 三步图解</b><div class="moveLinks">'+Moves.chips()+'</div><p class="hint">也可以直接点击谱面的彩色符号，查看对应分组的左右手配合。</p>'+
  (zhiwo()?'<div class="techCard"><strong>第 5 小节 · 两次敲击</strong><p>第 2 拍最后一格约 12.49 秒，掌根在弦上方的面板打出底鼓。第 3 拍约 12.67 秒，左手敲到六弦相对 12 品并滑离，同时右手拍板。</p><button id="goKick">半速循环第 2–3 拍</button></div><p class="hint">H 击弦　P 勾弦　sl 滑音　◇ 泛音　Ⓣ 点弦　× 拍弦　≈ 琶音　↓↑ 扫弦方向。星号按视频动作解释为拍板。指序为建议，谱面演奏用于跟练，特殊奏法请对照原片。</p>':'')+
  (location.protocol!=='file:'?'<button id="kickPractice" class="primary">练习底鼓与拨弦</button>':'')+
  (special.length?'<b>本曲技巧与注意事项</b>':'')+special.map(o=>'<button class="choice" data-beat="'+o.i+'"><span><b>'+o.b.bar+' 小节 '+o.b.no+' 拍　'+esc(o.labels.join(' · ')||'注意事项')+'</b><span class="hint">'+esc(o.b.warning||o.b.memo||'跳到这一拍')+'</span></span></button>').join(''));
@@ -627,7 +652,16 @@ $('how').onclick=()=>dialog('跟练方法','<b>整曲逐拍</b><p>导入带弦�
  const params=new URLSearchParams(location.search);
  const wanted=params.get('lesson')||(!saved&&location.protocol!=='file:'?'zhiwo':'');
  if(wanted){
-   try{const item=(await catalogue()).find(c=>c.slug===wanted);if(item){await course(item);if(params.get('bar'))studyAt(+params.get('bar'),+params.get('beat')||1,+params.get('through')||0);history.replaceState(null,'',location.pathname);return}}catch(e){if(params.get('lesson'))say('暂时无法打开指定课程，请从课程库重试')}
+   try{
+     const item=(await catalogue()).find(c=>c.slug===wanted);
+     if(item){
+       await course(item);
+       if(params.get('bar'))studyAt(+params.get('bar'),+params.get('beat')||1,+params.get('through')||0);
+       if(params.has('move'))Moves.openAtBeat(params.get('move'));
+       history.replaceState(null,'',location.pathname);
+       return;
+     }
+   }catch(e){if(params.get('lesson'))say('暂时无法打开指定课程，请从课程库重试')}
  }
  await openSong(saved||Score.demo(),!!saved);
  if(!db)say('当前浏览器无法持久存储，关闭前请导出课件');
