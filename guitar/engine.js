@@ -1,5 +1,18 @@
 "use strict";
 
+// Apply this once to the combined signal, including the click. Preserve
+// the quiet parts and leave headroom for coincident pick and body attacks.
+function createOutput(ctx) {
+  const trim = ctx.createGain(), guard = ctx.createWaveShaper();
+  trim.gain.value = .90;
+  guard.curve = Float32Array.from({length:4097}, (_, i) => {
+    const x = i/2048 - 1, a = Math.abs(x);
+    return a <= .80 ? x : Math.sign(x) * (.80 + .15 * Math.tanh((a-.80)/.15));
+  });
+  trim.connect(guard).connect(ctx.destination);
+  return trim;
+}
+
 // A bank holds independently decodable mono MP3 notes. Only the selected
 // instrument stays resident. Discard an outstanding load on a rapid switch.
 class InstrumentBank {

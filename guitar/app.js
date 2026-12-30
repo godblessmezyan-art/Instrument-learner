@@ -284,7 +284,7 @@ function setupPercussion(){
 }
 setupPercussion();
 const instruments = new InstrumentBank();
-let strings, loading = 0, auditionId = 0, wasMuted = false;
+let strings, output, loading = 0, auditionId = 0, wasMuted = false;
 const original = () => url && $('monitor').value === 'original';
 const sustain = () => +$('sustain').value;
 async function loadTone() {
@@ -308,11 +308,11 @@ function audio(){
  if(!ctx){
    const C=window.AudioContext||window.webkitAudioContext;
    if(!C){say('此浏览器不支持谱面播放');return}
-   ctx=new C();
+   ctx=new C();output=createOutput(ctx);
  }
  if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{});
  if(!voice){
-   voice=ctx.createGain();voice.connect(ctx.destination);
+   voice=ctx.createGain();voice.connect(output);
    strings=new StringPlayer(ctx,voice,instruments);
  }
 }

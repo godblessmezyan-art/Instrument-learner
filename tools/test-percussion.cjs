@@ -35,7 +35,8 @@ async function main(){
        voices[kind]={takes,half:await metrics(kind,.5),muted:await metrics(kind,0),fallback:await metrics(kind,1,true)};
      }
      const c=new OfflineAudioContext(1,rate*2,rate);
-     const strings=new StringPlayer(c,c.destination,instruments);
+     const master=createOutput(c);
+     const strings=new StringPlayer(c,master,instruments);
      const test=new PercussionKit();test.samples=kit.samples;
      test.levels={kick:1.5,board:1.5,slap:1.5};
      for(let s=1;s<=6;s++)strings.pluck(s,64-s*4,'',3.4,0,.82);
@@ -50,6 +51,9 @@ async function main(){
      // Two different techniques on a shared onset must each be triggered once.
      const both=beats.flatMap(b=>b.hits).find(h=>h.kick&&Moves.board(h));
      test.group(strings,both,false,.6);
+     // Force an over-range input to check the output stage even on quiet takes.
+     const pulse=c.createConstantSource();
+     pulse.offset.value=2; pulse.connect(master);pulse.start(1.5);pulse.stop(1.55);
      const mix=(await c.startRendering()).getChannelData(0);
      const peak=mix.reduce((m,s)=>Math.max(m,Math.abs(s)),0);
      const total={kick:0,slap:0,board:0};
@@ -77,7 +81,7 @@ async function main(){
    assert.deepEqual(keep,[1,2,3,4]);
    assert.deepEqual(next,{kick:1,board:1,slap:1});
    assert.deepEqual(after,{kick:2,board:2,slap:1});
-   assert(peak<1&&peak>.1);
+   assert(peak<.95&&peak>.90);
    assert.deepEqual(total,{kick:317,slap:135,board:30});
    console.log('score',total,'maximum-level mix peak',peak);
    await p.click('#mixToggle');
