@@ -227,6 +227,62 @@ function init(s,index=0){
  }
  paint();track();buttonState();pos();store();
 }
+const kit = new PercussionKit();
+function previewHit(key, reference=false){
+ if(!kit.levels[key]&&!reference)return;
+ pause();audio();
+ if(!strings)return;
+ kit.play(strings.bus,key,1,ctx.currentTime,reference?1:kit.levels[key]);
+}
+async function loadPercussion(){
+ $('retryPercussion').hidden=true;
+ txt('percussionState','正在加载打击采样，暂用合成声');
+ try{
+   await kit.load();
+   txt('percussionState','实录打击声 · 点名称单听，拖动调节谱面音量');
+ }catch{
+   txt('percussionState','采样暂不可用，正在使用合成打击声');
+   $('retryPercussion').hidden=false;
+ }
+}
+function setupPercussion(){
+ const channels=Object.entries(PercussionKit.voices);
+ html('percussionChannels',channels.map(([key,{label,sign}])=>
+  '<div class="mixChannel" data-move="'+key+'">'+
+  '<button id="listen-'+key+'" aria-label="单听'+label+'" title="单听'+label+'"><span class="moveSign">'+sign+'</span>'+label+ico('play')+'</button>'+
+  '<input id="level-'+key+'" type="range" min="0" max="150" step="5" value="100" aria-label="'+label+'音量">'+
+  '<output id="levelValue-'+key+'" for="level-'+key+'"></output></div>').join(''));
+ for(const [key] of channels){
+   const slider=$('level-'+key),listen=$('listen-'+key);
+   const update=()=>{
+     kit.levels[key]=slider.valueAsNumber/100;
+     listen.disabled=kit.levels[key]===0;
+     const label=listen.disabled?'静音':slider.value+'%';
+     txt('levelValue-'+key,label);
+     slider.setAttribute('aria-valuetext',label);
+   };
+   const saved=pref('drum.'+key);
+   if(saved!==null&&Number.isFinite(+saved))slider.value=saved;
+   update();
+   slider.oninput=()=>{update();pref('drum.'+key,slider.value)};
+   listen.onclick=()=>previewHit(key);
+ }
+ $('mixReset').onclick=()=>{
+   for(const [key] of channels){
+     const slider=$('level-'+key);
+     slider.value='100';slider.oninput();
+   }
+ };
+ $('mixToggle').onclick=()=>{
+   const panel=$('percussionMix');
+   panel.hidden=!panel.hidden;
+   $('mixToggle').setAttribute('aria-expanded',String(!panel.hidden));
+ };
+ $('moveListen').onclick=()=>previewHit($('moves').dataset.move,true);
+ $('retryPercussion').onclick=loadPercussion;
+ loadPercussion();
+}
+setupPercussion();
 const instruments = new InstrumentBank();
 let strings, loading = 0, auditionId = 0, wasMuted = false;
 const original = () => url && $('monitor').value === 'original';
@@ -315,35 +371,33 @@ function ringTime(s, midi, effect, duration){
  }
  return len;
 }
-function sound(midi,len,amp,tick=false){
+function sound(midi,len,amp,tick,start){
  if(!voice)return;
- const start=ctx.currentTime,f=440*2**((midi-69)/12);
+ const f=440*2**((midi-69)/12);
  const osc=ctx.createOscillator(),g=ctx.createGain();
  osc.type=tick?'sine':'triangle';osc.frequency.value=f;osc.connect(g);g.connect(voice);
  g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(amp,start+.006);g.gain.exponentialRampToValueAtTime(.0001,start+len);
  osc.start(start);osc.stop(start+len+.02);
 }
 function fire(){
- if(click&&sub===0)sound(beat().no===1?91:84,.07,.14,true);
- if(original()||!strings)return;
- if(Moves.board(hit()))sound(72,.095,.22);
- if(hit().kick&&voice){
-  const at=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
-  o.frequency.setValueAtTime(165,at);o.frequency.exponentialRampToValueAtTime(55,at+.08);
-  g.gain.setValueAtTime(.32,at);g.gain.exponentialRampToValueAtTime(.0001,at+.24);
-  o.connect(g);g.connect(voice);o.start(at);o.stop(at+.26);
- }
- const action=hit().action||'',notes=hit().notes.slice();
+ if(!voice||!strings)return;
+ const h=hit(),at=ctx.currentTime+.003;
+ if(click&&sub===0)sound(beat().no===1?91:84,.07,.14,true,at);
+ if(original())return;
+ // Percussion and pitched notes use the same clock and compressor. Keep
+ // the attack and decay of a strike intact at every practice speed.
+ kit.group(strings,h,beat().no===1&&sub===0,at);
+ const action=h.action||'',notes=h.notes.filter(n=>!Moves.slap(n,h));
  const spread=action.includes('琶音')?.035:notes.some(n=>n[4]==='扫弦')?.012:0;
  if(spread)notes.sort((a,b)=>action.includes('回扫')?a[0]-b[0]:b[0]-a[0]);
  notes.forEach(([s,f,l,r,x,pitch,dur],i)=>{
-   if(f<0||x==='闷音'||x==='拍弦'){
-     strings.damp(s);
-     sound(x==='拍弦'?64:51,.065,.16);
+   if(f<0||x==='闷音'){
+     strings.damp(s,at);
+     sound(51,.065,.16,false,at);
      return;
    }
    const midi=pitch??song.tuning[s-1]+song.capo+f;
-   strings.pluck(s,midi,x,ringTime(s,midi,x,dur),i*spread,1/Math.pow(notes.length,.22));
+   strings.pluck(s,midi,x,ringTime(s,midi,x,dur),i*spread,1/Math.pow(notes.length,.22),at);
  });
 }
 function sync(){if(url&&media.readyState)media.currentTime=clamp(song.offset+t*song.stretch,0,media.duration)}
@@ -357,8 +411,8 @@ function locate(x,doSound=false){
  const old=idx+':'+sub;idx=a;sub=0;
  while(sub+1<beat().hits.length&&beat().start+beat().hits[sub+1].at*beat().dur<=t+.000001)sub++;
  const key=idx+':'+sub;
- if(key!==old)paint();
  if(doSound&&key!==hitAt){fire();hitAt=key}
+ if(key!==old)paint();
  track();
 }
 function goto(i,j=0,preview=false){
@@ -639,7 +693,7 @@ async function library(){
  };
 }
 $('shelf').onclick=()=>library().catch(problem);
-$('how').onclick=()=>dialog('跟练方法','<b>整曲逐拍</b><p>导入带弦号的谱后，按 → 切到下一拍，← 返回，空格播放或暂停。选「单拍」后播放到本拍结尾自动停下。点击分组查看一拍里的不同动作。</p><b>原片对照</b><p>已有谱子时点「配音视频」。在播放器找到第一个音，用「取当前时间」设首拍。只有视频时从「导入乐曲」进入，先按原速设 BPM 和拍号。固定节拍对自由速度可能漂移。</p><b>指法标记</b><p>指板最上为 1 弦，圈内数字为左手指序，0 为空弦。谱上的数字才是品位。指法建议可在本拍编辑。</p><b>音色与延音</b><p>「试听」依次弹六、三、一弦。短促方便听清落点，自然保留琴弦余音，绵长适合慢练。不同弦能同时延续，同弦换音或拍弦会收住前音。特殊奏法为近似演示。</p><p>配音视频后默认播放文件原声，切到「谱面演奏」可保留画面，听选定音色。纯视频课需先录入弦位。<a href="audio/SOURCES.txt" target="_blank" rel="noopener">采样来源与许可</a></p><b>循环难点</b><p>设 A 后选中末拍设 B，两端都包含在循环内。直接按「循环」可重复当前小节。曲库仅在此浏览器保存。</p><p class="hint">乐谱读取使用 alphaTab 1.10.0 · <a href="alphaTab-LICENSE.txt" target="_blank" rel="noopener">MPL 2.0</a> · <a href="https://www.npmjs.com/package/@coderline/alphatab/v/1.10.0" target="_blank" rel="noopener noreferrer">源程序</a></p>');
+$('how').onclick=()=>dialog('跟练方法','<b>整曲逐拍</b><p>导入带弦号的谱后，按 → 切到下一拍，← 返回，空格播放或暂停。选「单拍」后播放到本拍结尾自动停下。点击分组查看一拍里的不同动作。</p><b>原片对照</b><p>已有谱子时点「配音视频」。在播放器找到第一个音，用「取当前时间」设首拍。只有视频时从「导入乐曲」进入，先按原速设 BPM 和拍号。固定节拍对自由速度可能漂移。</p><b>指法标记</b><p>指板最上为 1 弦，圈内数字为左手指序，0 为空弦。谱上的数字才是品位。指法建议可在本拍编辑。</p><b>音色与延音</b><p>「试听」依次弹六、三、一弦。短促方便听清落点，自然保留琴弦余音，绵长适合慢练。不同弦能同时延续，同弦换音或拍弦会收住前音。特殊奏法为近似演示。</p><b>打击声</b><p>在音色旁打开「打击声」，点名称可暂停并单听，拖动滑块调节谱面中各项音量，降至 0 可静音。图解中的「听单声」始终使用示范音量。混音设置保存在本机，不改变文件原声。</p><p>配音视频后默认播放文件原声，切到「谱面演奏」可保留画面，听选定音色。纯视频课需先录入弦位。<a href="audio/SOURCES.txt" target="_blank" rel="noopener">采样来源与许可</a></p><b>循环难点</b><p>设 A 后选中末拍设 B，两端都包含在循环内。直接按「循环」可重复当前小节。曲库仅在此浏览器保存。</p><p class="hint">乐谱读取使用 alphaTab 1.10.0 · <a href="alphaTab-LICENSE.txt" target="_blank" rel="noopener">MPL 2.0</a> · <a href="https://www.npmjs.com/package/@coderline/alphatab/v/1.10.0" target="_blank" rel="noopener noreferrer">源程序</a></p>');
 (async()=>{
  for(const id of ['tone','sustain']){
    const value=pref(id);

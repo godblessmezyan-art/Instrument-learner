@@ -125,3 +125,48 @@ body:has(#moves[open]){overflow:hidden}
 @media(max-width:450px){.moveGuide{justify-content:space-between;gap:5px}.moveLinks button{font-size:12px;padding:4px;gap:3px}}
 @media(max-width:370px){.moveFoot span{max-width:90px}#moveContent:not(.expanded) li{grid-template-columns:36% 1fr}#moveTitle small{max-width:92px}.moveFoot{padding-inline:9px}.moveFoot button{padding-inline:6px}}
 @media(max-width:370px) and (max-height:700px){#moveSteps{gap:7px}#moveHere{margin-bottom:3px}.moveHead,.moveFoot{padding-block:6px}#moveCheck{margin-top:6px}#moveContent{padding-inline:12px;padding-bottom:6px}}
+/* Right-hand percussion mix */
+#mixToggle{color:var(--green);gap:6px}
+#mixToggle[aria-expanded=true]{background:var(--pale);border-color:#a2d0c0}
+#percussionMix{width:100%;border-top:1px solid var(--line);padding-top:12px}
+#percussionChannels,.mixChannel{display:grid;align-items:center}
+#percussionChannels{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.mixChannel{grid-template-columns:102px 1fr 38px;gap:9px}
+.mixChannel button,#moveListen{background:var(--wash);border:1px solid transparent;color:var(--accent);font-size:13px;font-weight:600;padding:5px 8px;gap:5px}
+.mixChannel button:hover,#moveListen:hover{border-color:var(--accent)}
+.mixChannel .icon,#moveListen .icon{width:12px;height:12px}
+.mixChannel input{margin:0;min-width:0;width:100%;height:32px;cursor:pointer;accent-color:var(--accent)}
+.mixChannel output{font-variant-numeric:tabular-nums;text-align:right;color:var(--ink)}
+.mixFoot{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px}
+.mixFoot button.link{font-size:12px;padding:0;min-height:28px}
+#mixReset{margin-left:auto}
+#moveListen{min-height:30px;margin-left:auto}
+@media(max-width:880px){
+ #percussionChannels{grid-template-columns:minmax(0,1fr);gap:7px}
+ .mixChannel{grid-template-columns:102px 1fr 39px;gap:12px}
+}
+@media(max-width:760px){
+ .soundbar #mixToggle{padding-inline:8px}
+ .soundbar:not(:has(#audition:disabled,#retryTone:not([hidden]),#monitorBox:not([hidden]))) .toneState{display:flex}
+ .toneState{margin-left:auto}
+ .moveCaption{column-gap:6px;flex-wrap:wrap}
+ #moveListen{font-size:12px;padding:4px 6px}
+ .moveCaption #moveZoom{font-size:12px}
+ #percussionMix{padding-top:9px}
+}
+@media(min-width:540px) and (max-width:650px){
+ .soundbar:not(:has(#audition:disabled,#retryTone:not([hidden]),#monitorBox:not([hidden]))) .toneState{display:none}
+}
+@media(max-width:410px){
+ .soundbar:has(#monitorBox:not([hidden])) .toneState{display:none}
+ .soundbar:has(#monitorBox:not([hidden])) .toneState:has(#retryTone:not([hidden])){display:flex;flex-basis:100%;order:1}
+ #percussionMix{order:2}
+ .mixChannel{grid-template-columns:92px 1fr 36px;gap:8px}
+ .mixFoot{line-height:1.45}
+ .mixChannel button{font-size:12px}
+}
+@media(max-width:370px){
+ .moveCaption{font-size:11px;gap:4px}
+ #moveListen{padding-inline:4px}
+ .moveCaption #moveZoom{font-size:11px}
+}

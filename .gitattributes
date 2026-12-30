@@ -2,3 +2,4 @@
 *.min.js -text -diff
 *.bank -text -diff
 *.webp -text -diff
+*.wav -text -diff

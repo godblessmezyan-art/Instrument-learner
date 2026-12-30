@@ -6,7 +6,7 @@
  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
  <title>弦序 · 指弹练习室</title>
  <link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
- <script src="score.js" defer></script><script src="engine.js" defer></script><script src="moves.js" defer></script><script src="app.js" defer></script>
+ <script src="score.js" defer></script><script src="engine.js" defer></script><script src="moves.js" defer></script><script src="percussion.js" defer></script><script src="app.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -23,8 +23,13 @@
   <label>音色<select id="tone"><option value="steel">民谣钢弦</option><option value="nylon">古典尼龙弦</option><option value="clean">清音电吉他</option><option value="jazz">爵士电吉他</option><option value="piano">立式钢琴</option><option value="synth">轻量合成</option></select></label>
   <label>延音<select id="sustain"><option value="0.42">短促</option><option value="3.4" selected>自然</option><option value="6">绵长</option></select></label>
   <button id="audition" data-icon="play" title="试听三根空弦">试听</button>
+  <button id="mixToggle" aria-expanded="false" aria-controls="percussionMix"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg>打击声</button>
   <div class="toneState"><span id="toneState" role="status"></span><button class="link" id="retryTone" hidden>重新加载</button></div>
   <label id="monitorBox" hidden>跟练声音<select id="monitor"><option value="original">文件原声</option><option value="score">谱面演奏</option></select></label>
+  <section id="percussionMix" hidden aria-label="打击声音量">
+   <div id="percussionChannels"></div>
+   <div class="mixFoot"><span id="percussionState" role="status"></span><button id="retryPercussion" class="link" hidden>重试</button><button id="mixReset" class="link">恢复默认</button></div>
+  </section>
  </section>
  <section id="mediaBox" hidden>
   <video id="media" preload="auto" playsinline controls></video>
@@ -81,7 +86,7 @@
  <div class="panelTop moveHead"><h2 id="moveTitle"></h2><button id="moveClose" class="quiet small" data-icon="x" aria-label="关闭动作图解" autofocus></button></div>
  <div id="moveContent" tabindex="0">
   <div id="moveHere"><strong id="moveTime"></strong><p id="moveCue"></p></div>
-  <div class="panelTop moveCaption"><span>成风LL《知我》· 右手示范</span><button id="moveZoom" class="link">放大图片</button></div>
+  <div class="panelTop moveCaption"><span>成风LL《知我》· 右手示范</span><button id="moveListen" data-icon="play">听单声</button><button id="moveZoom" class="link">放大图片</button></div>
   <ol id="moveSteps"></ol>
   <p id="moveCheck"></p>
  </div>

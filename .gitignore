@@ -18,6 +18,7 @@ id_ed25519
 *.webm
 *.mp3
 *.wav
+!guitar/audio/percussion.wav
 *.flac
 *.m4a
 *-弦序.json

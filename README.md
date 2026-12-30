@@ -24,10 +24,18 @@
 
 - 民谣钢弦、古典尼龙弦、清音电吉他、爵士电吉他和立式钢琴共使用 106 个实录单音。音色包由本站按需加载，每套约 1–3 MB。网络或解码失败时可用轻量合成音继续练习。
 - 「短促」方便分辨落点，「自然」保留采样本身的衰减，「绵长」使用交叉淡化循环延长尾音。三档的常规时长上限约为 0.42、3.4 和 6 秒，谱面标记的时值、连音与制音也会影响实际长度。
-- 每根弦独立发声。同弦再拨会收住前音，空拍与底鼓保留其他弦的余音。扫弦按方向错开发声，滑入、击勾弦和打击声为近似演示。
+- 每根弦独立发声。同弦再拨会收住前音，空拍与底鼓保留其他弦的余音。扫弦按方向错开发声，滑入和击勾弦为近似演示。
 - 关联本地音视频后，跟练声音默认选「文件原声」。选「谱面演奏」可静音原片，同时保持画面同步。只有节拍网格的课程需先补充音符。
 
-实录采样来自 [Meta Open Sound](https://github.com/facebookincubator/Meta-open-sound) 和 [FreePats Clean](https://github.com/freepats/electric-guitar-FSBS-clean)、[FreePats Jazz](https://github.com/freepats/electric-guitar-FSBS-jazz)。[来源清单](guitar/audio/SOURCES.txt) 和 [CC0 1.0 许可](guitar/audio/CC0-1.0.txt) 随站发布。许可仅涉及相应乐器采样。
+五套旋律音色的实录采样来自 [Meta Open Sound](https://github.com/facebookincubator/Meta-open-sound) 和 [FreePats Clean](https://github.com/freepats/electric-guitar-FSBS-clean)、[FreePats Jazz](https://github.com/freepats/electric-guitar-FSBS-jazz)。[来源清单](guitar/audio/SOURCES.txt) 和 [CC0 1.0 许可](guitar/audio/CC0-1.0.txt) 随站发布。许可仅涉及相应乐器单音采样。
+
+## 调节打击声
+
+打开音色旁的「打击声」，点打底鼓、拍板或拍弦可暂停曲目并单听。播放中拖动滑块即可改变下一次敲击的音量，调节范围为 0–150%，0 为静音。设置保存在本机。图解里的「听单声」使用固定示范音量。跟随本地视频时，选择「谱面演奏」才能听到调节后的混音。
+
+三种技巧分别轮换三次实录敲击。底鼓保留琴箱低频，拍板突出手指触板声，拍弦保留短暂的撞品声。拍弦只制住标记的弦，多个拍弦标记落在同一分组时只触发一次。练习变速不会拉长打击声。网络或解码失败时自动使用合成声，可在面板中重试。
+
+`guitar/audio/percussion.wav` 是从课程提供的成风LL《知我》原片中处理出的九个独立打击声，未按 CC0 发布。它与旋律音色分开加载。重建需安装 NumPy、SciPy 和 FFmpeg，再运行 `python tools/build-percussion.py <原片路径>`。本地预览服务运行时可用 `node tools/test-percussion.cjs` 检查采样轮换、混音、制音、图解试听、音量记忆和加载失败处理。
 
 ## 本地预览
 

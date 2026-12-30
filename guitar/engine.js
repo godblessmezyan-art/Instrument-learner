@@ -101,8 +101,8 @@ class StringPlayer {
     for (const string of this.strings.keys()) this.damp(string);
   }
 
-  pluck(string, midi, effect, duration, delay = 0, volume = 1) {
-    const ctx = this.ctx, at = ctx.currentTime + delay;
+  pluck(string, midi, effect, duration, delay = 0, volume = 1, when = this.ctx.currentTime) {
+    const ctx = this.ctx, at = when + delay;
     const previous = this.strings.get(string);
     if (effect === '延音' && previous?.midi === midi && previous.end > at) return;
     this.damp(string, at);
@@ -123,14 +123,16 @@ class StringPlayer {
       pitch.exponentialRampToValueAtTime(target, at + .09);
     } else pitch.setValueAtTime(target, at);
 
-    const peak = volume * (sample ? .68 : .15) * (legato ? .82 : 1) * (effect === '轻触' ? .72 : 1);
+    const peak = volume * (sample ? .60 : .14) * (legato ? .81 : 1) *
+      (effect === '轻触' ? .72 : effect === '扫弦' ? .87 : 1);
     const attack = legato ? .023 : .003;
     gain.gain.setValueAtTime(0, at);
     gain.gain.linearRampToValueAtTime(peak, at + attack);
     // Natural mode keeps the original sample envelope; extended mode adds
     // a decaying sustain, then releases. A new pluck takes over at any time.
     const release = seconds * (extended ? .62 : .72);
-    gain.gain.exponentialRampToValueAtTime(peak * (extended ? .27 : sample ? .92 : .13), at + release);
+    if (sample && release > .35) gain.gain.exponentialRampToValueAtTime(peak * .79, at + .32);
+    gain.gain.exponentialRampToValueAtTime(peak * (extended ? .27 : sample ? .72 : .13), at + release);
     gain.gain.exponentialRampToValueAtTime(.0001, at + seconds);
     source.connect(gain).connect(gate).connect(this.bus);
     const note = {source, gate, midi, end:at + seconds};
