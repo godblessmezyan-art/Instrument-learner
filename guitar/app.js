@@ -72,6 +72,7 @@ function fingers(){
  });
 }
 function coach(){
+ $('coachScroll').scrollTop=0;
  const b=beat(), ns=fingers(),n=ns.length;
  txt('where','第 '+b.bar+' 小节　·　第 '+b.no+' 拍');
  const silent=song.kind==='视频'||song.kind==='音频';
@@ -81,7 +82,8 @@ function coach(){
  const sec=b.start+hit().at*b.dur;
  const stamp=Math.floor(sec/60)+':'+(sec%60).toFixed(2).padStart(5,'0');
  const hand=o=>o.x==='扫弦'?(action.includes('回扫')?'回扫':'下扫'):o.x==='点弦'?'左手发音':o.x==='拍弦'?'拇指拍弦':['击弦','勾弦','滑入','延音'].includes(o.x)?'不重拨':o.R+' '+rn[o.R];
- html('gesture','<h2>'+esc(heading)+'</h2>'+ns.map(o=>'<div class="note"><strong>'+o.s+' 弦 '+(o.f<0?'×':o.f===0?'空弦':o.f+' 品')+'</strong><span>'+(o.f===0?'空弦':o.f<0?'低弦制音':o.x==='泛音'?'指尖虚触':'左手'+(ln[o.L]||'按弦'))+'</span><em>'+hand(o)+'</em></div>').join('')+'<div class="beatTime">'+stamp+'　'+esc(b.chords||'')+'</div>');
+ const timeLabel='<span class="beatTime">'+stamp+'　'+esc(b.chords||'')+'</span>';
+ html('gesture','<div class="gestureHead"><h2>'+esc(heading)+'</h2>'+timeLabel+'</div>'+ns.map(o=>'<div class="note"><strong>'+o.s+' 弦 '+(o.f<0?'×':o.f===0?'空弦':o.f+' 品')+'</strong><span>'+(o.f===0?'空弦':o.f<0?'低弦制音':o.x==='泛音'?'指尖虚触':'左手'+(ln[o.L]||'按弦'))+'</span><em>'+hand(o)+'</em></div>').join(''));
  const tips={'击弦':'先拨起始音，再用左手指尖迅速落到目标品。','勾弦':'预先按住目标音，前一指略向掌心勾离琴弦。','滑入':'保持按弦的力度滑到目标品，听清落点。','滑出':'拨响后沿弦滑动，换把时指尖贴住琴弦。','延音':'保持原来的按弦位置，让前一音持续。','闷音':'左手轻搭在弦上，拨出短促的哑音。','泛音':'对照原谱确认泛音类型和触弦位置。','保持':'保留这个音，下一拍换指时避免提前碰停它。'};
  const extra={'轻触':'右手掌侧贴近琴桥，稍微抑制弦的振动。','推弦':'按稳后横向推弦，先对照目标音高再练回落。','扫弦':'放松手腕，连续带过标出的弦。','点弦':'用指尖快速敲在目标品内，让琴弦发声。','拍弦':'手指或拇指轻拍琴弦后回弹，留意制音。','颤音':'保持按弦，指尖小幅、均匀地摇动。'};
  const kick=hit().kick;
@@ -93,8 +95,12 @@ function coach(){
  txt('advice',(b.memo||tip)+(ns.some(n=>n.guess)&&!zhiwo()?'\n未标指法由程序建议，可编辑。':''));
  const guides=Moves.kinds(hit());
  $('moveShortcuts').hidden=!guides.length;
- html('moveShortcuts',guides.length?Moves.chips(guides,idx,sub)+'<span>查看动作图解</span>':'');
+ html('moveShortcuts',guides.length?Moves.chips(guides,idx,sub)+'<span>图解</span>':'');
  html('subs',b.hits.length<2?'':b.hits.map((h,j)=>'<button data-sub="'+j+'" class="'+(j===sub?'on':'')+'">'+(j+1)+' 组 '+esc(hitLabel(h))+'</button>').join(''));
+ const strip=$('subs'),active=strip.querySelector('.on');
+ if(active&&strip.scrollWidth>strip.clientWidth){
+   strip.scrollLeft=active.offsetLeft-strip.offsetLeft-(strip.clientWidth-active.offsetWidth)/2;
+ }
 }
 function neck(){
  const el=$('neck'), w=el.clientWidth,h=el.clientHeight;if(!w)return;
@@ -127,8 +133,7 @@ function sheet(){
  const bar=beat().bar, count=width>=660&&bars.length>1?2:1,first=Math.floor((bar-1)/count)*count;
  const page=bars.slice(first,first+count);
  const w=(width-14*(page.length-1))/page.length;
- const stacked=page.some(g=>beats.slice(g.first,g.last+1).some(b=>b.hits.some(h=>h.kick&&Moves.board(h))));
- const height=stacked?199:172;
+ const height=sheetHeight;
  el.innerHTML=page.map((group,k)=>{
   const len=group.last-group.first+1,left=29,d=(w-left-4)/len;
   const markers=[];
@@ -219,6 +224,7 @@ function init(s,index=0){
  txt('relink','请重新关联本地音视频「'+(s.clip||'')+'」。课件仍保留谱面和节拍标记。');
  $('mediaBox').hidden=!url;
  $('monitorBox').hidden=!url;
+ inspectTracks();
  if(url){
    const grid=s.kind==='视频'||s.kind==='音频';
    $('tempoBox').hidden=!grid;$('syncBox').hidden=grid;$('detach').hidden=grid;
@@ -227,6 +233,116 @@ function init(s,index=0){
  }
  paint();track();buttonState();pos();store();
 }
+const trackLabels={drums:'鼓点',slap:'拍弦',guitar:'吉他'};
+const trackKeys=Object.keys(trackLabels);
+let selectedTracks=new Set(trackKeys),previousTracks=null,firstOnset={},guitarLevel=1;
+let sheetHeight=172;
+function trackLevels(){
+ return {
+   drums:selectedTracks.has('drums')?1:0,
+   slap:selectedTracks.has('slap')?1:0,
+   guitar:selectedTracks.has('guitar')?guitarLevel:0
+ };
+}
+function onTrack(h,k){
+ if(k==='drums')return h.kick||Moves.board(h);
+ return h.notes.some(n=>k==='slap'?Moves.slap(n,h):!Moves.slap(n,h)&&n[4]!=='延音');
+}
+function inspectTracks(keepSelection=false){
+ firstOnset={};
+ sheetHeight=172;
+ beats.forEach((b,i)=>b.hits.forEach((h,j)=>{
+   if(h.kick&&Moves.board(h))sheetHeight=199;
+   for(const k of trackKeys)if(!firstOnset[k]&&onTrack(h,k))firstOnset[k]=[i,j];
+ }));
+ const saved=keepSelection?[...selectedTracks]:(pref('tracks.'+song.id)||'').split(',');
+ const chosen=trackKeys.filter(k=>firstOnset[k]&&saved.includes(k));
+ selectedTracks=new Set(chosen.length?chosen:trackKeys.filter(k=>firstOnset[k]));
+ previousTracks=null;
+ renderTracks();
+}
+function renderTracks(){
+ const available=Object.keys(firstOnset).length;
+ $('trackMixer').hidden=!available;
+ const source=original();
+ const solo=!source&&selectedTracks.size===1?[...selectedTracks][0]:null;
+ for(const key of trackKeys){
+   const missing=!firstOnset[key],label=trackLabels[key];
+   const track=$('track-'+key),only=$('solo-'+key);
+   const active=!source&&selectedTracks.has(key);
+   track.disabled=missing||(available===1&&!source);
+   only.disabled=missing||available===1;
+   on(track.id,active);
+   on(only.id,solo===key&&available>1);
+   const verb=source?'只听':solo===key?'已选中':active?'关闭':'加入';
+   track.title=missing?'本曲没有'+label:verb+label+(key==='drums'?'（底鼓与拍板）':'');
+   only.title=missing?track.title:solo===key?'恢复合奏':'只听'+label;
+   only.textContent=missing?'无谱':solo===key&&available>1?'还原':'独奏';
+   only.setAttribute('aria-label',solo===key&&available>1?'恢复合奏':'独奏'+label);
+ }
+ const summary=solo?'只听'+trackLabels[solo]:selectedTracks.size===3?'三轨合奏':[...selectedTracks].map(k=>trackLabels[k]).join('＋');
+ txt('stemSummary',source?'文件原声 · 选轨切至谱面':summary+(available>1?' · 点轨名开关':''));
+ const first=$('firstHit');
+ first.hidden=!solo||available<2;
+ if(solo)txt('firstHit','跳到首次'+trackLabels[solo]);
+ $('allTracks').disabled=!source&&selectedTracks.size===available;
+}
+function chooseTracks(keys,save=true){
+ const next=trackKeys.filter(k=>firstOnset[k]&&keys.includes(k));
+ if(!next.length){say('本曲没有指定的音轨');return}
+ selectedTracks=new Set(next);
+ if(save)pref('tracks.'+song.id,next.join(','));
+ if(original()){
+   $('monitor').value='score';
+   $('monitor').onchange();
+   say('已切至谱面演奏，视频保持同步');
+ }else{
+   if(!playing)hush();
+   else strings?.setMix(trackLevels());
+ }
+ renderTracks();
+ const quiet=next.every(k=>k==='guitar'?!guitarLevel:k==='slap'?!kit.levels.slap:!(kit.levels.kick||kit.levels.board));
+ if(quiet)say('选中的音轨音量为 0，可在「调音」中恢复默认');
+ else if(loop&&next.length===1){
+   const k=next[0];
+   const bar=bars[beat().bar-1];
+   if(!beats.slice(A??bar.first,(B??bar.last)+1).some(b=>b.hits.some(h=>onTrack(h,k))))
+     say('循环区间里没有'+trackLabels[k]+'，可点击「跳到首次'+trackLabels[k]+'」');
+ }
+}
+function setupTracks(){
+ html('stemButtons',trackKeys.map(k=>
+   '<div class="stem" data-track="'+k+'"><button id="track-'+k+'" aria-label="'+trackLabels[k]+'音轨"><i aria-hidden="true">'+ico('check')+'</i>'+trackLabels[k]+'</button>'+
+   '<button class="solo" id="solo-'+k+'">独奏</button></div>').join(''));
+ for(const key of trackKeys){
+   $('track-'+key).onclick=()=>{
+     if(original()){chooseTracks([key]);return}
+     if(selectedTracks.size===1&&selectedTracks.has(key)){say('至少保留一条音轨，点另一轨的「独奏」可以直接切换');return}
+     previousTracks=null;
+     chooseTracks(selectedTracks.has(key)?[...selectedTracks].filter(k=>k!==key):[...selectedTracks,key]);
+   };
+   $('solo-'+key).onclick=()=>{
+     if(!original()&&selectedTracks.size===1&&selectedTracks.has(key)){
+       chooseTracks(previousTracks||trackKeys);
+       previousTracks=null;
+     }else{
+       if(selectedTracks.size>1)previousTracks=[...selectedTracks];
+       chooseTracks([key]);
+     }
+   };
+ }
+ $('allTracks').onclick=()=>{previousTracks=null;chooseTracks(trackKeys)};
+ $('firstHit').onclick=()=>{
+   if(selectedTracks.size!==1)return;
+   const [key]=selectedTracks,[i,j]=firstOnset[key];
+   const running=playing;
+   A=B=null;loop=one=false;
+   goto(i,j);sheet();track();buttonState();
+   if(running)play();
+ };
+}
+setupTracks();
+
 const kit = new PercussionKit();
 function previewHit(key, reference=false){
  if(!kit.levels[key]&&!reference)return;
@@ -239,14 +355,14 @@ async function loadPercussion(){
  txt('percussionState','正在加载打击采样，暂用合成声');
  try{
    await kit.load();
-   txt('percussionState','实录打击声 · 点名称单听，拖动调节谱面音量');
+   txt('percussionState','点名称试听单声，拖动调节音量 · 打击声已加载');
  }catch{
    txt('percussionState','采样暂不可用，正在使用合成打击声');
    $('retryPercussion').hidden=false;
  }
 }
 function setupPercussion(){
- const channels=Object.entries(PercussionKit.voices);
+ const channels=Object.entries({...PercussionKit.voices,guitar:{label:'吉他',sign:'♪'}});
  html('percussionChannels',channels.map(([key,{label,sign}])=>
   '<div class="mixChannel" data-move="'+key+'">'+
   '<button id="listen-'+key+'" aria-label="单听'+label+'" title="单听'+label+'"><span class="moveSign">'+sign+'</span>'+label+ico('play')+'</button>'+
@@ -255,8 +371,12 @@ function setupPercussion(){
  for(const [key] of channels){
    const slider=$('level-'+key),listen=$('listen-'+key);
    const update=()=>{
-     kit.levels[key]=slider.valueAsNumber/100;
-     listen.disabled=kit.levels[key]===0;
+     const level=slider.valueAsNumber/100;
+     if(key==='guitar'){
+       guitarLevel=level;
+       if(playing)strings?.setMix(trackLevels());
+     }else kit.levels[key]=level;
+     listen.disabled=level===0;
      const label=listen.disabled?'静音':slider.value+'%';
      txt('levelValue-'+key,label);
      slider.setAttribute('aria-valuetext',label);
@@ -265,7 +385,7 @@ function setupPercussion(){
    if(saved!==null&&Number.isFinite(+saved))slider.value=saved;
    update();
    slider.oninput=()=>{update();pref('drum.'+key,slider.value)};
-   listen.onclick=()=>previewHit(key);
+   listen.onclick=()=>key==='guitar'?audition(guitarLevel):previewHit(key);
  }
  $('mixReset').onclick=()=>{
    for(const [key] of channels){
@@ -304,7 +424,7 @@ async function loadTone() {
    if (ticket === loading) $('audition').disabled = false;
  }
 }
-function audio(){
+function audio(preview=false){
  if(!ctx){
    const C=window.AudioContext||window.webkitAudioContext;
    if(!C){say('此浏览器不支持谱面播放');return}
@@ -314,6 +434,7 @@ function audio(){
  if(!voice){
    voice=ctx.createGain();voice.connect(output);
    strings=new StringPlayer(ctx,voice,instruments);
+   if(!preview)strings.setMix(trackLevels(),true);
  }
 }
 function hush(){
@@ -325,11 +446,12 @@ function hush(){
  const old=voice;setTimeout(()=>old.disconnect(),100);
  voice=null;strings=null;
 }
-function audition(){
+function audition(level=1){
  if(!song)return;
  if($('audition').textContent==='停止'){hush();return}
- pause();audio();
+ pause();audio(true);
  if(!strings)return;
+ strings.setMix({guitar:level},true);
  const id=++auditionId;
  html('audition',ico('pause')+'停止');
  [6,3,1].forEach((s,i)=>strings.pluck(s,song.tuning[s-1]+song.capo,'',sustain(),i*.22,.88));
@@ -341,8 +463,9 @@ $('sustain').onchange=()=>{
  pref('sustain',$('sustain').value);
  if($('audition').textContent==='停止'){hush();audition()}
 };
-$('audition').onclick=audition;
+$('audition').onclick=()=>audition();
 $('monitor').onchange=()=>{
+ renderTracks();
  if(!original()){wasMuted=media.muted;media.muted=true}
  else media.muted=wasMuted;
  hush();hitAt='';
@@ -350,7 +473,7 @@ $('monitor').onchange=()=>{
 };
 media.onvolumechange=()=>{
  if(url&&!media.muted&&!original()){
-   $('monitor').value='original';hush();if(playing)audio();
+   $('monitor').value='original';renderTracks();hush();if(playing)audio();
  }
 };
 // Respect explicit ties even in short mode. Scan only until the next
@@ -375,7 +498,7 @@ function sound(midi,len,amp,tick,start){
  if(!voice)return;
  const f=440*2**((midi-69)/12);
  const osc=ctx.createOscillator(),g=ctx.createGain();
- osc.type=tick?'sine':'triangle';osc.frequency.value=f;osc.connect(g);g.connect(voice);
+ osc.type=tick?'sine':'triangle';osc.frequency.value=f;osc.connect(g);g.connect(tick?voice:strings.tracks.guitar);
  g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(amp,start+.006);g.gain.exponentialRampToValueAtTime(.0001,start+len);
  osc.start(start);osc.stop(start+len+.02);
 }
@@ -630,7 +753,7 @@ $('edit').onclick=()=>{
      b.hits=newHits;
    }
    b.technique=$('tech').value.trim();b.warning=$('warn').value.trim();
-   b.memo=$('memo').value.trim();store();closeDialog();goto(idx);paint();
+   b.memo=$('memo').value.trim();inspectTracks(true);store();closeDialog();goto(idx);paint();
   }catch(e){problem(e)}
  };
 };
@@ -693,7 +816,7 @@ async function library(){
  };
 }
 $('shelf').onclick=()=>library().catch(problem);
-$('how').onclick=()=>dialog('跟练方法','<b>整曲逐拍</b><p>导入带弦号的谱后，按 → 切到下一拍，← 返回，空格播放或暂停。选「单拍」后播放到本拍结尾自动停下。点击分组查看一拍里的不同动作。</p><b>原片对照</b><p>已有谱子时点「配音视频」。在播放器找到第一个音，用「取当前时间」设首拍。只有视频时从「导入乐曲」进入，先按原速设 BPM 和拍号。固定节拍对自由速度可能漂移。</p><b>指法标记</b><p>指板最上为 1 弦，圈内数字为左手指序，0 为空弦。谱上的数字才是品位。指法建议可在本拍编辑。</p><b>音色与延音</b><p>「试听」依次弹六、三、一弦。短促方便听清落点，自然保留琴弦余音，绵长适合慢练。不同弦能同时延续，同弦换音或拍弦会收住前音。特殊奏法为近似演示。</p><b>打击声</b><p>在音色旁打开「打击声」，点名称可暂停并单听，拖动滑块调节谱面中各项音量，降至 0 可静音。图解中的「听单声」始终使用示范音量。混音设置保存在本机，不改变文件原声。</p><p>配音视频后默认播放文件原声，切到「谱面演奏」可保留画面，听选定音色。纯视频课需先录入弦位。<a href="audio/SOURCES.txt" target="_blank" rel="noopener">采样来源与许可</a></p><b>循环难点</b><p>设 A 后选中末拍设 B，两端都包含在循环内。直接按「循环」可重复当前小节。曲库仅在此浏览器保存。</p><p class="hint">乐谱读取使用 alphaTab 1.10.0 · <a href="alphaTab-LICENSE.txt" target="_blank" rel="noopener">MPL 2.0</a> · <a href="https://www.npmjs.com/package/@coderline/alphatab/v/1.10.0" target="_blank" rel="noopener noreferrer">源程序</a></p>');
+$('how').onclick=()=>dialog('跟练方法','<b>整曲逐拍</b><p>导入带弦号的谱后，按 → 切到下一拍，← 返回，空格播放或暂停。选「单拍」后播放到本拍结尾自动停下。点击分组查看一拍里的不同动作。</p><b>原片对照</b><p>已有谱子时点「配音视频」。在播放器找到第一个音，用「取当前时间」设首拍。只有视频时从「导入乐曲」进入，先按原速设 BPM 和拍号。固定节拍对自由速度可能漂移。</p><b>指法标记</b><p>指板最上为 1 弦，圈内数字为左手指序，0 为空弦。谱上的数字才是品位。指法建议可在本拍编辑。</p><b>音色与延音</b><p>「试听」依次弹六、三、一弦。短促方便听清落点，自然保留琴弦余音，绵长适合慢练。不同弦能同时延续，同弦换音或拍弦会收住前音。特殊奏法为近似演示。</p><b>分轨跟练</b><p>鼓点包括底鼓和拍板，拍弦独立成轨，吉他轨播放旋律、和弦与闷音。点「独奏」只听一轨，点其他轨名就能加入或关闭，点「全部开启」恢复合奏。独奏时可跳到该轨首次发声处，跳转会退出当前循环。节拍器单独开关。</p><p>分轨依据谱面标记播放，关联音视频时选轨会切换到「谱面演奏」。只有原片时，请先录入谱面。</p><b>音量</b><p>在音色旁打开「调音」，点名称可暂停并试听单声，拖动滑块调节谱面中各项音量，降至 0 可静音。图解中的「听单声」始终使用示范音量。混音设置保存在本机，不改变文件原声。</p><p>配音视频后默认播放文件原声，切到「谱面演奏」可保留画面，听选定音色。纯视频课需先录入弦位。<a href="audio/SOURCES.txt" target="_blank" rel="noopener">采样来源与许可</a></p><b>循环难点</b><p>设 A 后选中末拍设 B，两端都包含在循环内。直接按「循环」可重复当前小节。曲库仅在此浏览器保存。</p><p class="hint">乐谱读取使用 alphaTab 1.10.0 · <a href="alphaTab-LICENSE.txt" target="_blank" rel="noopener">MPL 2.0</a> · <a href="https://www.npmjs.com/package/@coderline/alphatab/v/1.10.0" target="_blank" rel="noopener noreferrer">源程序</a></p>');
 (async()=>{
  for(const id of ['tone','sustain']){
    const value=pref(id);
@@ -711,6 +834,7 @@ $('how').onclick=()=>dialog('跟练方法','<b>整曲逐拍</b><p>导入带弦�
      if(item){
        await course(item);
        if(params.get('bar'))studyAt(+params.get('bar'),+params.get('beat')||1,+params.get('through')||0);
+       if(params.has('tracks'))chooseTracks(params.get('tracks').split(','),false);
        if(params.has('move'))Moves.openAtBeat(params.get('move'));
        history.replaceState(null,'',location.pathname);
        return;

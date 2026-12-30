@@ -99,6 +99,23 @@ class StringPlayer {
     this.bus.attack.value = .004;
     this.bus.release.value = .16;
     this.bus.connect(output);
+    // All three stems run on the same transport. Keep the gates ahead of
+    // the compressor so muted attacks cannot duck the tracks being heard.
+    this.tracks = {};
+    for (const key of ['drums','slap','guitar']) {
+      const input = ctx.createGain();
+      input.connect(this.bus);
+      this.tracks[key] = input;
+    }
+  }
+
+  setMix(levels, immediate = false) {
+    const now = this.ctx.currentTime;
+    for (const [key, value] of Object.entries(levels)) {
+      const param = this.tracks[key].gain;
+      if (immediate) param.setValueAtTime(value, now);
+      else param.setTargetAtTime(value, now, .005);
+    }
   }
 
   damp(string, at = this.ctx.currentTime) {
@@ -147,7 +164,7 @@ class StringPlayer {
     if (sample && release > .35) gain.gain.exponentialRampToValueAtTime(peak * .79, at + .32);
     gain.gain.exponentialRampToValueAtTime(peak * (extended ? .27 : sample ? .72 : .13), at + release);
     gain.gain.exponentialRampToValueAtTime(.0001, at + seconds);
-    source.connect(gain).connect(gate).connect(this.bus);
+    source.connect(gain).connect(gate).connect(this.tracks.guitar);
     const note = {source, gate, midi, end:at + seconds};
     this.strings.set(string, note);
     source.onended = () => {

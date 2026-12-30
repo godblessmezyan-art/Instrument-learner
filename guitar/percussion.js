@@ -99,7 +99,8 @@ class PercussionKit {
       // Leave space for a quick hammer-on or pull-off between main accents.
       const lightKick=key==='kick'&&withNotes&&h.at>0;
       const weight=lightKick ? (h.at>.6 ? .70 : .84) : 1;
-      this.play(strings.bus,key,strength*weight,at);
+      const track=key==='slap'?'slap':'drums';
+      this.play(strings.tracks[track],key,strength*weight,at);
     }
   }
 }

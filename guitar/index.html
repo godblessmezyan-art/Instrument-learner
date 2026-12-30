@@ -23,10 +23,16 @@
   <label>音色<select id="tone"><option value="steel">民谣钢弦</option><option value="nylon">古典尼龙弦</option><option value="clean">清音电吉他</option><option value="jazz">爵士电吉他</option><option value="piano">立式钢琴</option><option value="synth">轻量合成</option></select></label>
   <label>延音<select id="sustain"><option value="0.42">短促</option><option value="3.4" selected>自然</option><option value="6">绵长</option></select></label>
   <button id="audition" data-icon="play" title="试听三根空弦">试听</button>
-  <button id="mixToggle" aria-expanded="false" aria-controls="percussionMix"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg>打击声</button>
+  <button id="mixToggle" aria-expanded="false" aria-controls="percussionMix"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg>调音</button>
   <div class="toneState"><span id="toneState" role="status"></span><button class="link" id="retryTone" hidden>重新加载</button></div>
   <label id="monitorBox" hidden>跟练声音<select id="monitor"><option value="original">文件原声</option><option value="score">谱面演奏</option></select></label>
-  <section id="percussionMix" hidden aria-label="打击声音量">
+  <section id="trackMixer" aria-label="分轨跟练">
+   <div class="stemHeading"><b>分轨</b><span id="stemSummary" role="status"></span></div>
+   <div id="stemButtons"></div>
+   <button id="allTracks" class="link">全部开启</button>
+   <button id="firstHit" class="link" hidden></button>
+  </section>
+  <section id="percussionMix" hidden aria-label="分轨音量">
    <div id="percussionChannels"></div>
    <div class="mixFoot"><span id="percussionState" role="status"></span><button id="retryPercussion" class="link" hidden>重试</button><button id="mixReset" class="link">恢复默认</button></div>
   </section>
@@ -48,9 +54,12 @@
   </div>
   <section class="coach panel">
    <div class="panelTop"><span id="where" class="overline"></span><button class="link" id="edit" data-icon="pen">编辑本拍</button></div>
-   <div id="gesture"></div><div id="special" hidden></div><div id="advice"></div><div id="caution" hidden></div>
+   <div id="coachScroll" tabindex="0" role="region" aria-label="本拍指法和讲解">
+    <div id="gesture"></div>
+    <div class="techniqueRow"><div id="special" hidden></div><div id="moveShortcuts" class="moveLinks" hidden></div></div>
+    <div id="advice"></div><div id="caution" hidden></div>
+   </div>
    <div id="subs" class="row"></div>
-   <div id="moveShortcuts" class="moveLinks" hidden></div>
   </section>
  </section>
  <section class="panel sheet">

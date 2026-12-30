@@ -59,7 +59,7 @@ async function main(){
      const total={kick:0,slap:0,board:0};
      const tap=new PercussionKit();
      tap.play=(bus,k)=>total[k]++;
-     const fake={bus:null,damp(){}};
+     const fake={tracks:{slap:null,drums:null},damp(){}};
      beats.forEach(b=>b.hits.forEach(h=>tap.group(fake,h,false,0)));
      return {voices,ringing,keep,next,after:test.next,peak,total};
    });
