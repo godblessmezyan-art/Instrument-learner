@@ -127,32 +127,28 @@ function neck(){
  txt('neckInfo',(song.capo?'变调夹 '+song.capo+' 品　':'')+'第 '+(start+1)+'–'+(start+count)+' 品');
 }
 
-function sheet(){
- const el=$('tab'),width=el.clientWidth;
- if(!width)return;
- const bar=beat().bar, count=width>=660&&bars.length>1?2:1,first=Math.floor((bar-1)/count)*count;
- const page=bars.slice(first,first+count);
- const w=(width-14*(page.length-1))/page.length;
- const height=sheetHeight;
- el.innerHTML=page.map((group,k)=>{
+let fullScore=pref('view')==='full',sheetLayout,printing=false;
+function barSvg(group,w,height){
   const len=group.last-group.first+1,left=29,d=(w-left-4)/len;
   const markers=[];
-  let a='<svg viewBox="0 0 '+w+' '+height+'" style="height:'+height+'px" role="group" aria-label="第 '+(first+k+1)+' 小节"><text x="1" y="16" fill="#527268" font-size="12">'+(first+k+1)+'</text>';
+  const bar=beats[group.first].bar;
+  let a='<svg viewBox="0 0 '+w+' '+height+'" style="height:'+height+'px" role="group" aria-label="第 '+bar+' 小节">';
+  if(!fullScore)a+='<text x="1" y="16" fill="#527268" font-size="12">'+bar+'</text>';
   for(let s=1;s<=6;s++){
    const y=38+(s-1)*19;
    a+='<text x="7" y="'+(y+4)+'" font-size="12" fill="#637971">'+s+'</text><path d="M'+left+' '+y+'H'+(w-3)+'" stroke="#98aba2" stroke-width="'+(.56+.14*s)+'"/>';
   }
   a+='<path d="M'+left+' 38v95M'+(w-3)+' 38v95" stroke="#546a63" stroke-width="1.5"/>';
   for(let i=group.first;i<=group.last;i++){
-   const b=beats[i],x=left+(i-group.first)*d,here=idx===i,between=A!==null&&B!==null&&i>=A&&i<=B;
-   a+='<g class="beat '+(here?'current':'')+'" role="button" tabindex="0" aria-label="第 '+b.bar+' 小节第 '+b.no+' 拍" data-index="'+i+'"><rect class="target" x="'+(x+1)+'" y="0" width="'+(d-2)+'" height="'+(height-3)+'" rx="7" fill="'+(between?'#fcf1da':'transparent')+'" fill-opacity=".72"/>';
+   const b=beats[i],x=left+(i-group.first)*d;
+   a+='<g class="beat" role="button" tabindex="0" aria-label="第 '+b.bar+' 小节第 '+b.no+' 拍" data-index="'+i+'"><rect class="target" x="'+(x+1)+'" y="1" width="'+(d-2)+'" height="'+(height-3)+'" rx="7" fill="transparent" fill-opacity=".72"/>';
    if(i!==group.first)a+='<path d="M'+x+' 27v115" stroke="#b9c9c2" stroke-dasharray="2 5"/>';
-   a+='<text x="'+(x+d/2)+'" y="17" text-anchor="middle" fill="'+(here?'#106755':'#64746e')+'" font-weight="600" font-size="12">'+(A===i?'A ':'')+b.no+(B===i?' B':'')+'</text>';
+   a+='<text class="beatNo" x="'+(x+d/2)+'" y="17" text-anchor="middle" fill="#64746e" font-weight="600" font-size="12">'+b.no+'</text>';
    b.hits.forEach((h,j)=>{
-    const gap=d/b.hits.length,active=here&&sub===j;
+    const gap=d/b.hits.length;
     const minRoom=Math.min(10,gap*.48);
     const cx=x+(b.hits.length===1?d*.5:Math.min(d-minRoom-(b.hits.length-1-j)*2*minRoom,Math.max(minRoom+j*2*minRoom,d*h.at+minRoom)));
-    if(active)a+='<rect x="'+(cx-1)+'" width="2" y="24" height="118" fill="#157962" opacity=".35"/>';
+    a+='<g class="hit"><rect class="cursor" x="'+(cx-1)+'" width="2" y="24" height="118" fill="#157962" opacity=".35"/>';
     for(const note of h.notes){
      const [s,f]=note;
      if(Moves.slap(note,h)){
@@ -160,7 +156,7 @@ function sheet(){
        continue;
      }
      const y=38+19*(s-1),r=Math.min(9,gap/2);
-     a+='<rect x="'+(cx-r)+'" y="'+(y-9)+'" width="'+r*2+'" height="18" rx="6" fill="'+(active?'#106755':'#fff')+'"/><text x="'+cx+'" y="'+(y+4.8)+'" font-size="'+Math.min(14,r*1.6)+'" font-weight="650" text-anchor="middle" fill="'+(active?'white':'#223a33')+'">'+(f<0?'×':f)+'</text>';
+     a+='<rect class="fretBg" x="'+(cx-r)+'" y="'+(y-9)+'" width="'+r*2+'" height="18" rx="6" fill="#fff"/><text class="fret" x="'+cx+'" y="'+(y+4.8)+'" font-size="'+Math.min(14,r*1.6)+'" font-weight="650" text-anchor="middle" fill="#223a33">'+(f<0?'×':f)+'</text>';
     }
     const board=Moves.board(h);
     if(h.kick)markers.push({kind:'kick',i,j,x:cx,y:155});
@@ -168,8 +164,8 @@ function sheet(){
     const tag=hitLabel(h).replace(/[＋＊X]/g,'');
     if(tag)a+='<text x="'+cx+'" y="29" text-anchor="middle" class="symbolTag">'+esc(tag)+'</text>';
     if(!h.notes.length&&!h.kick&&!board)a+='<text x="'+cx+'" y="91" text-anchor="middle" font-size="13" fill="#899d95">–</text>';
-    if(h.kick||board)return;
-    a+='<path d="M'+cx+' 144v7" stroke="#81948c" stroke-width="1.5"/>';
+    if(!h.kick&&!board)a+='<path d="M'+cx+' 144v7" stroke="#81948c" stroke-width="1.5"/>';
+    a+='</g>';
    });
    a+='</g>';
   }
@@ -180,9 +176,115 @@ function sheet(){
     }
     a+=Moves.mark(m.kind,m.i,m.j,m.x,m.y,room);
   }
-  return '<div>'+a+'</svg></div>';
- }).join('');
+  return a+'</svg>';
 }
+function barHeading(group){
+ const b=beats[group.first],start=b.section!==beats[group.first-1]?.section;
+ return '<div class="barHeading"><strong>'+b.bar+'</strong>'+
+   (b.section?'<span class="'+(start?'sectionStart':'')+'">'+esc(b.section)+'</span>':'')+
+   '<span class="meter">'+esc(b.meter)+'</span><b>'+esc(b.chords)+'</b></div>';
+}
+function markLoop(node){
+ const i=+node.dataset.index;
+ node.classList.toggle('inLoop',A!==null&&B!==null&&i>=A&&i<=B);
+ node.querySelector('.beatNo').textContent=(A===i?'A ':'')+beats[i].no+(B===i?' B':'');
+}
+function layoutSheet(width,first,columns){
+ sheetLayout?.observer?.disconnect();
+ const page=fullScore?bars:bars.slice(first,first+columns);
+ const tab=$('tab'),w=(width-14*(columns-1))/columns;
+ tab.style.setProperty('--columns',columns);
+ const layout={width,first,columns,fullScore,bars,A,B,printing};
+ const heightOf=group=>fullScore&&!group.doubleMark?172:sheetHeight;
+ // Reserve the staff height so even very long imported scores can scroll and jump immediately.
+ tab.innerHTML=page.map(group=>{
+   const height=heightOf(group);
+   return '<div class="measure" data-bar="'+beats[group.first].bar+'" style="--staff:'+height+'px">'+
+     (fullScore?barHeading(group):'')+'<div class="staff"></div></div>';
+ }).join('');
+ layout.mount=measure=>{
+   const staff=measure.lastElementChild;
+   if(staff.firstChild)return;
+   const group=bars[measure.dataset.bar-1];
+   staff.innerHTML=barSvg(group,w,heightOf(group));
+   if(!printing&&A!==null)staff.querySelectorAll('.beat').forEach(markLoop);
+ };
+ if(page.length>250&&!printing&&'IntersectionObserver' in window){
+   layout.observer=new IntersectionObserver(entries=>{
+     for(const {target,isIntersecting} of entries){
+       if(!target.isConnected)continue;
+       if(isIntersecting)layout.mount(target);
+       else if(+target.dataset.bar!==beat().bar&&!target.contains(document.activeElement))target.lastElementChild.replaceChildren();
+     }
+   },{rootMargin:'1000px'});
+   for(const m of tab.children)layout.observer.observe(m);
+ }else{
+   for(const m of tab.children)layout.mount(m);
+ }
+ return layout;
+}
+function sheet(){
+ const tab=$('tab'),width=printing?760:tab.clientWidth;
+ if(!width)return;
+ const columns=width>=660&&bars.length>1?2:1;
+ const first=fullScore?0:Math.floor((beat().bar-1)/columns)*columns;
+ const count=fullScore?columns:Math.min(columns,bars.length-first);
+ let layout=sheetLayout;
+ if(!layout||layout.width!==width||layout.first!==first||layout.columns!==count||layout.fullScore!==fullScore||layout.bars!==bars||layout.printing!==printing){
+   layout=sheetLayout=layoutSheet(width,first,count);
+ }
+ if(!printing&&(layout.A!==A||layout.B!==B)){
+   tab.querySelectorAll('.beat').forEach(markLoop);
+   layout.A=A;layout.B=B;
+ }
+ // Keep focus, scroll position and the rest of the score intact during playback.
+ if(layout.idx!==idx){
+   const measure=tab.children[beat().bar-1-first];
+   layout.mount(measure);
+   layout.current?.classList.remove('current');
+   layout.current?.removeAttribute('aria-current');
+   layout.current=measure.querySelector('[data-index="'+idx+'"]');
+   layout.current.classList.add('current');
+   layout.current.setAttribute('aria-current','true');
+   layout.idx=idx;
+ }
+ layout.active?.classList.remove('sounding');
+ layout.active=layout.current.querySelectorAll('.hit')[sub];
+ layout.active.classList.add('sounding');
+}
+function revealBar(force=false){
+ if(!fullScore||printing||!sheetLayout)return;
+ const box=sheetLayout.current.closest('.measure').getBoundingClientRect();
+ const toolbar=$('sheetToolbar'),sticky=getComputedStyle(toolbar).position==='sticky';
+ const top=sticky?toolbar.offsetHeight+8:0,bottom=$('dock').getBoundingClientRect().top-6;
+ if(force||box.top<top-1||box.bottom>bottom+1){
+   const panel=$('scorePanel').getBoundingClientRect();
+   const showTitle=beat().bar<=sheetLayout.columns&&box.bottom-panel.top<=bottom;
+   window.scrollBy(0,showTitle?panel.top:box.top-top);
+ }
+}
+function scoreView(full,save=true){
+ fullScore=full;
+ if(save)pref('view',full?'full':'line');
+ on('lineView',!full);on('fullView',full);
+ $('scorePanel').classList.toggle('fullScore',full);
+ $('printScore').hidden=$('followBox').hidden=!full;
+ if(!song)return;
+ sheet();
+ if(full)revealBar(true);
+ else $('scorePanel').scrollIntoView({block:'center'});
+}
+$('fullView').onclick=()=>scoreView(true);
+$('openScore').onclick=()=>{scoreView(true);$('fullView').focus({preventScroll:true})};
+$('lineView').onclick=()=>scoreView(false);
+$('followScore').onchange=()=>{if($('followScore').checked)revealBar(true)};
+$('printScore').onclick=()=>{pause();window.print()};
+window.addEventListener('beforeprint',()=>{
+ if(!fullScore||!song)return;
+ printing=true;
+ sheet();
+});
+window.addEventListener('afterprint',()=>{if(printing){printing=false;sheet()}});
 function map(){
  txt('stats','已掌握 '+song.learned.length+' / '+bars.length+' 小节');
  if(!$('plan').open)return;
@@ -217,6 +319,9 @@ function init(s,index=0){
  $('studyLine').hidden=!zhiwo();
  total=endOf(beats.length-1);idx=clamp(index|0,0,beats.length-1);t=beat().start;
  txt('title',s.title);txt('source',s.kind==='示范练习'?'指法练习　/　C 和弦':s.kind+'　/　逐拍跟练');
+ txt('scoreTitle',s.title);
+ $('coursePdf').hidden=s.id!=='online-zhiwo-1';
+ txt('scoreMeta',[s.tuning.slice().reverse().map(noteName).join(' '),s.capo?'变调夹 '+s.capo+' 品（相对品位）':'不夹变调夹',s.bpm+' BPM',bars.length+' 小节'].join(' · '));
  txt('end',time(total));$('seek').max=total;
  html('jump',bars.map((r,i)=>'<option value="'+i+'">第 '+(i+1)+' 小节 '+esc(beats[r.first].section||'')+'</option>').join(''));
  txt('attach',url?'更换音视频':s.clip?'重新关联':'配音视频');$('attach').insertAdjacentHTML('afterbegin',ico('video'));
@@ -250,9 +355,11 @@ function onTrack(h,k){
 }
 function inspectTracks(keepSelection=false){
  firstOnset={};
+ sheetLayout?.observer?.disconnect();sheetLayout=null;
  sheetHeight=172;
+ for(const group of bars)group.doubleMark=false;
  beats.forEach((b,i)=>b.hits.forEach((h,j)=>{
-   if(h.kick&&Moves.board(h))sheetHeight=199;
+   if(h.kick&&Moves.board(h)){sheetHeight=199;bars[b.bar-1].doubleMark=true}
    for(const k of trackKeys)if(!firstOnset[k]&&onTrack(h,k))firstOnset[k]=[i,j];
  }));
  const saved=keepSelection?[...selectedTracks]:(pref('tracks.'+song.id)||'').split(',');
@@ -531,15 +638,17 @@ function locate(x,doSound=false){
  t=clamp(x,0,total);
  let a=0,b=beats.length;
  while(a+1<b){let m=(a+b)>>1;if(beats[m].start<=t+.000001)a=m;else b=m}
- const old=idx+':'+sub;idx=a;sub=0;
+ const old=idx+':'+sub,oldBar=beat().bar;idx=a;sub=0;
  while(sub+1<beat().hits.length&&beat().start+beat().hits[sub+1].at*beat().dur<=t+.000001)sub++;
  const key=idx+':'+sub;
  if(doSound&&key!==hitAt){fire();hitAt=key}
  if(key!==old)paint();
+ if(playing&&oldBar!==beat().bar&&$('followScore').checked)revealBar();
  track();
 }
 function goto(i,j=0,preview=false){
  pause();i=clamp(i,0,beats.length-1);locate(beats[i].start+beats[i].dur*beats[i].hits[j].at);
+ revealBar();
  sync();pos();if(preview&&!original()){audio();fire()}
 }
 function bounds(){
@@ -566,6 +675,7 @@ function play(native=false){
  if(!native&&loop&&(t<cycleStart||t>=limit-.001))locate(cycleStart);
  if(url&&!native&&song.offset+t*song.stretch>=media.duration-.002){say('音视频已结束，可调整首拍或时长比例');return}
  origin=t;last=performance.now();hitAt='';playing=true;
+ if($('followScore').checked)revealBar();
  if(url){
    media.preservesPitch=true;media.playbackRate=rate();
    if(!native){sync();media.play().catch(e=>{pause();problem(e)})}
@@ -578,7 +688,7 @@ $('prev').onclick=()=>goto(idx-1,0,true);$('next').onclick=()=>goto(idx+1,0,true
 $('jump').onchange=()=>goto(bars[+$('jump').value].first);
 $('backBar').onclick=()=>goto(bars[beat().bar-2].first);
 $('nextBar').onclick=()=>goto(bars[beat().bar].first);
-$('seek').oninput=()=>{pause();locate(+$('seek').value);sync();pos()};
+$('seek').oninput=()=>{pause();locate(+$('seek').value);revealBar();sync();pos()};
 $('speed').onchange=()=>{origin=t;last=performance.now();media.playbackRate=rate();pref('rate',$('speed').value)};
 $('tick').onclick=()=>{click=!click;buttonState()};
 $('single').onclick=()=>{pause();one=!one;if(one)loop=false;buttonState();if(one)say('每次播放当前一拍，按 → 切换下一拍')};
@@ -600,7 +710,12 @@ window.addEventListener('keydown',e=>{
  if(e.key===' ')toggle();else if(e.key==='ArrowLeft')goto(idx-1,0,true);else if(e.key==='ArrowRight')goto(idx+1,0,true);else return;
  e.preventDefault();
 });
-const resize=new ResizeObserver(()=>{if(song){neck();sheet()}});
+const resize=new ResizeObserver(()=>{
+ if(!song||printing)return;
+ const reflow=fullScore&&sheetLayout?.width!==$('tab').clientWidth&&$('scorePanel').getBoundingClientRect().top<=0;
+ neck();sheet();
+ if(reflow&&$('followScore').checked)revealBar(true);
+});
 resize.observe($('neck'));resize.observe($('tab'));
 new ResizeObserver(()=>document.documentElement.style.setProperty('--dock',$('dock').offsetHeight+'px')).observe($('dock'));
 
@@ -800,9 +915,10 @@ async function library(){
  $('body').insertAdjacentHTML('afterbegin','<b>已发布课程</b><div id="published">正在读取…</div><b>本机练习</b>');
  const published=$('published');
  catalogue().then(list=>{
-  published.innerHTML=list.map((c,i)=>'<button class="choice" data-course="'+i+'">'+ico('score')+'<span><b>'+esc(c.title)+'</b><span class="hint">'+esc(c.subtitle)+'</span></span></button>').join('')+
+  published.innerHTML=list.map((c,i)=>'<div class="publishedRow"><button class="choice" data-course="'+i+'">'+ico('score')+'<span><b>'+esc(c.title)+'</b><span class="hint">'+esc(c.subtitle)+'</span></span></button><button data-full-course="'+i+'" aria-label="查看'+esc(c.title)+'整谱">看整谱</button></div>').join('')+
     (list.some(c=>c.slug==='zhiwo')?'':'<button id="readyNote" class="choice">'+ico('books')+'<span><b>《知我》 · 成风LL 版</b><span class="hint">整曲待补充　查看第 5 小节底鼓技巧</span></span></button>');
   published.querySelectorAll('[data-course]').forEach(b=>b.onclick=()=>course(list[b.dataset.course]).catch(problem));
+  published.querySelectorAll('[data-full-course]').forEach(b=>b.onclick=()=>course(list[b.dataset.fullCourse]).then(()=>scoreView(true)).catch(problem));
   if($('readyNote'))$('readyNote').onclick=techniqueDialog;
  }).catch(e=>published.textContent=e.message);
  $('more').onclick=importDialog;
@@ -816,7 +932,7 @@ async function library(){
  };
 }
 $('shelf').onclick=()=>library().catch(problem);
-$('how').onclick=()=>dialog('跟练方法','<b>整曲逐拍</b><p>导入带弦号的谱后，按 → 切到下一拍，← 返回，空格播放或暂停。选「单拍」后播放到本拍结尾自动停下。点击分组查看一拍里的不同动作。</p><b>原片对照</b><p>已有谱子时点「配音视频」。在播放器找到第一个音，用「取当前时间」设首拍。只有视频时从「导入乐曲」进入，先按原速设 BPM 和拍号。固定节拍对自由速度可能漂移。</p><b>指法标记</b><p>指板最上为 1 弦，圈内数字为左手指序，0 为空弦。谱上的数字才是品位。指法建议可在本拍编辑。</p><b>音色与延音</b><p>「试听」依次弹六、三、一弦。短促方便听清落点，自然保留琴弦余音，绵长适合慢练。不同弦能同时延续，同弦换音或拍弦会收住前音。特殊奏法为近似演示。</p><b>分轨跟练</b><p>鼓点包括底鼓和拍板，拍弦独立成轨，吉他轨播放旋律、和弦与闷音。点「独奏」只听一轨，点其他轨名就能加入或关闭，点「全部开启」恢复合奏。独奏时可跳到该轨首次发声处，跳转会退出当前循环。节拍器单独开关。</p><p>分轨依据谱面标记播放，关联音视频时选轨会切换到「谱面演奏」。只有原片时，请先录入谱面。</p><b>音量</b><p>在音色旁打开「调音」，点名称可暂停并试听单声，拖动滑块调节谱面中各项音量，降至 0 可静音。图解中的「听单声」始终使用示范音量。混音设置保存在本机，不改变文件原声。</p><p>配音视频后默认播放文件原声，切到「谱面演奏」可保留画面，听选定音色。纯视频课需先录入弦位。<a href="audio/SOURCES.txt" target="_blank" rel="noopener">采样来源与许可</a></p><b>循环难点</b><p>设 A 后选中末拍设 B，两端都包含在循环内。直接按「循环」可重复当前小节。曲库仅在此浏览器保存。</p><p class="hint">乐谱读取使用 alphaTab 1.10.0 · <a href="alphaTab-LICENSE.txt" target="_blank" rel="noopener">MPL 2.0</a> · <a href="https://www.npmjs.com/package/@coderline/alphatab/v/1.10.0" target="_blank" rel="noopener noreferrer">源程序</a></p>');
+$('how').onclick=()=>dialog('跟练方法','<b>查看整谱</b><p>点曲名旁的「看整谱」展开整首六线谱。点任意一拍可定位，取消「跟随播放」可边听边翻谱。选择「逐行」回到当前小节。用「打印整谱」打印当前谱面或另存为 PDF。《知我》的「下载课程 PDF」提供未编辑的课程版。</p><b>整曲逐拍</b><p>导入带弦号的谱后，按 → 切到下一拍，← 返回，空格播放或暂停。选「单拍」后播放到本拍结尾自动停下。点击分组查看一拍里的不同动作。</p><b>原片对照</b><p>已有谱子时点「配音视频」。在播放器找到第一个音，用「取当前时间」设首拍。只有视频时从「导入乐曲」进入，先按原速设 BPM 和拍号。固定节拍对自由速度可能漂移。</p><b>指法标记</b><p>指板最上为 1 弦，圈内数字为左手指序，0 为空弦。谱上的数字才是品位。指法建议可在本拍编辑。</p><b>音色与延音</b><p>「试听」依次弹六、三、一弦。短促方便听清落点，自然保留琴弦余音，绵长适合慢练。不同弦能同时延续，同弦换音或拍弦会收住前音。特殊奏法为近似演示。</p><b>分轨跟练</b><p>鼓点包括底鼓和拍板，拍弦独立成轨，吉他轨播放旋律、和弦与闷音。点「独奏」只听一轨，点其他轨名就能加入或关闭，点「全部开启」恢复合奏。独奏时可跳到该轨首次发声处，跳转会退出当前循环。节拍器单独开关。</p><p>分轨依据谱面标记播放，关联音视频时选轨会切换到「谱面演奏」。只有原片时，请先录入谱面。</p><b>音量</b><p>在音色旁打开「调音」，点名称可暂停并试听单声，拖动滑块调节谱面中各项音量，降至 0 可静音。图解中的「听单声」始终使用示范音量。混音设置保存在本机，不改变文件原声。</p><p>配音视频后默认播放文件原声，切到「谱面演奏」可保留画面，听选定音色。纯视频课需先录入弦位。<a href="audio/SOURCES.txt" target="_blank" rel="noopener">采样来源与许可</a></p><b>循环难点</b><p>设 A 后选中末拍设 B，两端都包含在循环内。直接按「循环」可重复当前小节。曲库仅在此浏览器保存。</p><p class="hint">乐谱读取使用 alphaTab 1.10.0 · <a href="alphaTab-LICENSE.txt" target="_blank" rel="noopener">MPL 2.0</a> · <a href="https://www.npmjs.com/package/@coderline/alphatab/v/1.10.0" target="_blank" rel="noopener noreferrer">源程序</a></p>');
 (async()=>{
  for(const id of ['tone','sustain']){
    const value=pref(id);
@@ -827,6 +943,8 @@ $('how').onclick=()=>dialog('跟练方法','<b>整曲逐拍</b><p>导入带弦�
  await ready;let saved;
  try{saved=await record('scores','get',pref('last')||'study-v1')}catch{}
  const params=new URLSearchParams(location.search);
+ const view=params.get('view');
+ scoreView(view==='full'||(view!=='line'&&fullScore),false);
  const wanted=params.get('lesson')||(!saved&&location.protocol!=='file:'?'zhiwo':'');
  if(wanted){
    try{
@@ -835,6 +953,7 @@ $('how').onclick=()=>dialog('跟练方法','<b>整曲逐拍</b><p>导入带弦�
        await course(item);
        if(params.get('bar'))studyAt(+params.get('bar'),+params.get('beat')||1,+params.get('through')||0);
        if(params.has('tracks'))chooseTracks(params.get('tracks').split(','),false);
+       if(view==='full')revealBar(true);
        if(params.has('move'))Moves.openAtBeat(params.get('move'));
        history.replaceState(null,'',location.pathname);
        return;
@@ -842,5 +961,6 @@ $('how').onclick=()=>dialog('跟练方法','<b>整曲逐拍</b><p>导入带弦�
    }catch(e){if(params.get('lesson'))say('暂时无法打开指定课程，请从课程库重试')}
  }
  await openSong(saved||Score.demo(),!!saved);
+ if(view==='full')revealBar(true);
  if(!db)say('当前浏览器无法持久存储，关闭前请导出课件');
 })().catch(problem);

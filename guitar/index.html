@@ -16,7 +16,7 @@
 <main class="wrap">
  <section class="song">
   <div><div id="source" class="overline"></div><h1 id="title"></h1><div class="row meta" id="meta"></div></div>
-  <div class="row"><button id="tips" data-icon="books">技巧讲解</button><button id="attach" data-icon="video">配视频</button><button id="save" data-icon="save">导出课件</button></div>
+  <div class="row songActions"><button id="openScore" data-icon="score" aria-controls="tab">看整谱</button><button id="tips" data-icon="books">技巧讲解</button><button id="attach" data-icon="video">配视频</button><button id="save" data-icon="save">导出课件</button></div>
  </section>
  <section class="focusLine" id="studyLine" hidden><span>成风LL 版 · 指序为练习建议</span><div class="row"><button id="quick5">第 5 小节打底鼓</button><button id="quick13">两拍过门</button><button id="quick83">三连音</button><button id="quick92">尾奏</button></div></section>
  <section class="soundbar" aria-label="谱面声音">
@@ -62,9 +62,26 @@
    <div id="subs" class="row"></div>
   </section>
  </section>
- <section class="panel sheet">
-  <div class="panelTop"><div class="row"><h2>六线谱</h2><span id="barLabel"></span></div>
-   <div class="row"><button id="backBar" class="small" data-icon="left" aria-label="上一小节"></button><select id="jump" aria-label="跳转小节"></select><button id="nextBar" class="small" data-icon="right" aria-label="下一小节"></button></div>
+ <section class="panel sheet" id="scorePanel" aria-label="六线谱">
+  <div class="panelTop" id="sheetToolbar">
+   <div class="row">
+    <h2>六线谱</h2>
+    <div class="viewSwitch" role="group" aria-label="谱面显示方式">
+     <button id="lineView" aria-pressed="true" aria-controls="tab">逐行</button>
+     <button id="fullView" aria-pressed="false" aria-controls="tab">整谱</button>
+    </div>
+    <span id="barLabel"></span>
+    <button id="printScore" class="link" title="打印或另存为 PDF" hidden>打印整谱</button>
+   </div>
+   <div class="row">
+    <label id="followBox" hidden><input type="checkbox" id="followScore" checked>跟随播放</label>
+    <button id="backBar" class="small" data-icon="left" aria-label="上一小节"></button><select id="jump" aria-label="跳转小节"></select><button id="nextBar" class="small" data-icon="right" aria-label="下一小节"></button>
+   </div>
+  </div>
+  <div class="scoreHeading">
+   <h2 id="scoreTitle"></h2>
+   <div class="scoreInfo"><p id="scoreMeta"></p><a id="coursePdf" data-icon="save" href="output/pdf/zhiwo-v1.pdf" download="知我-成风LL指弹版-六线谱.pdf" title="课程原谱，不含本机编辑" hidden>下载课程 PDF</a></div>
+   <p class="scoreKey">＋ 打底鼓　＊ 拍板　× 拍弦　H 击弦　P 勾弦　sl 滑音　◇ 泛音　Ⓣ 点弦　≈ 琶音　↓↑ 扫弦</p>
   </div>
   <div id="tab"></div>
   <div class="panelTop tabFoot"><div class="moveGuide">点击符号看图解<div class="moveLinks" id="moveLegend"></div></div><span id="legend">数字为品位　右手　P 拇指　i 食指　m 中指　a 无名指</span></div>

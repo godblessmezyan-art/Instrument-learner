@@ -143,7 +143,7 @@ const Moves=(()=>{
    const mark=$('tab').querySelector('[data-move="'+key+'"][data-i="'+idx+'"][data-j="'+j+'"]');
    if(!mark)return;
    show(key,idx,j,mark);
-   $('tab').scrollIntoView({block:'center'});
+   mark.closest('svg').scrollIntoView({block:'center'});
  }
  function init(){
    html('moveLegend',chips());

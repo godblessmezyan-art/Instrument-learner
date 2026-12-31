@@ -263,3 +263,115 @@ body:has(#moves[open]){overflow:hidden}
  #coachScroll #gesture h2{font-size:18px}
  #subs button{padding-inline:6px}
 }
+
+/* One playback position, with either a single line or a continuous score. */
+#openScore,.publishedRow [data-full-course]{color:var(--green);background:var(--pale);border-color:#b9dacc}
+#openScore:hover,.publishedRow [data-full-course]:hover{background:#cce9dc}
+.publishedRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.publishedRow .choice{padding:12px;gap:10px}
+.publishedRow [data-full-course]{padding:8px 10px}
+.viewSwitch{display:flex;gap:2px;padding:3px;background:var(--paper);border-radius:11px;flex:none}
+.viewSwitch button{padding:5px 16px;min-height:34px;border:0;border-radius:8px;color:#425c52;background:none}
+.viewSwitch button:hover{background:var(--pale)}
+.viewSwitch button.on{background:var(--green);color:white;font-weight:600}
+#followBox{display:flex;align-items:center;gap:6px;font-size:13px;min-height:40px;white-space:nowrap;cursor:pointer;margin-right:4px}
+#followScore{height:16px;width:16px;margin:0}
+#printScore{min-height:38px;flex:none}
+.scoreHeading{display:none}
+.fullScore .scoreHeading{display:block;text-align:center;margin:18px 0;font-size:13px;line-height:1.8;color:var(--fade);overflow-wrap:anywhere}
+.scoreHeading h2{font-size:23px;color:var(--ink);white-space:normal}
+.scoreInfo,#coursePdf{display:flex;align-items:center;justify-content:center}
+.scoreInfo{flex-wrap:wrap;column-gap:14px}
+#coursePdf{min-height:34px;gap:4px;color:var(--green);font-weight:600;text-decoration:none}
+#coursePdf:hover,#coursePdf:focus-visible{text-decoration:underline}
+#coursePdf .icon{width:16px;height:16px}
+.scoreHeading .scoreKey{margin-top:4px;font-size:12px;color:#48655a}
+#tab{display:grid;grid-template-columns:repeat(var(--columns,1),minmax(0,1fr));column-gap:14px}
+.staff{height:var(--staff)}
+#tab .inLoop .target{fill:#fcf1da}
+.hit:not(.sounding) .cursor{display:none}
+.sounding .fretBg{fill:var(--green)}
+.sounding .fret{fill:white}
+.current .beatNo{fill:var(--green)}
+.fullScore{padding-top:0}
+.fullScore #sheetToolbar{position:sticky;top:0;z-index:2;background:white;padding:12px 0;border-bottom:1px solid var(--line)}
+.fullScore #sheetToolbar:before{content:"";position:absolute;inset:0 -6px;z-index:-1;background:white;border-radius:12px 12px 0 0}
+.fullScore #printScore{border-left:1px solid var(--line);border-radius:0;padding-left:12px;min-height:28px}
+.fullScore #tab :is(.beat,.moveMark){scroll-margin-block:110px calc(var(--dock) + 10px)}
+.fullScore #tab{row-gap:16px;margin:16px 0}
+.barHeading{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--fade);border-top:1px solid var(--line);padding:8px 4px 4px 0;line-height:1.4}
+.barHeading strong{background:#edf4ef;color:var(--green);border-radius:6px;min-width:29px;text-align:center;padding:3px 5px;font-variant-numeric:tabular-nums}
+.barHeading .sectionStart{color:var(--green);font-weight:650}
+.barHeading span:not(.meter),.barHeading b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.barHeading .meter{font-variant-numeric:tabular-nums;font-size:12px}
+.barHeading b{color:var(--ink);font-size:14px;margin-left:auto}
+.measure:has(.current) .barHeading strong{background:var(--green);color:white}
+@media(max-width:760px){
+ .song .songActions{gap:6px}
+ .song .songActions button{padding-inline:8px;gap:4px}
+ .viewSwitch button{padding:6px 13px}
+ #sheetToolbar .row{gap:7px}
+ #sheetToolbar .small{padding:7px}
+ .fullScore #sheetToolbar{padding:7px 0}
+ .fullScore #tab{row-gap:8px;margin-top:6px}
+ .fullScore .scoreHeading{margin:10px 0;font-size:12px}
+ .scoreHeading h2{font-size:19px}
+ .scoreHeading .scoreKey{display:none}
+ .barHeading{gap:7px}
+ .barHeading b{font-size:13px}
+}
+@media(max-width:620px){
+ .sheet #sheetToolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+ #sheetToolbar .row{width:100%}
+ #sheetToolbar .row:first-child{gap:12px}
+ #sheetToolbar #barLabel{display:block}
+ .fullScore #sheetToolbar #barLabel{display:none}
+ #sheetToolbar #printScore{margin-left:auto;border:0;padding-left:0;min-height:40px}
+ #sheetToolbar #jump{flex:1;max-width:none;min-width:0}
+ #sheetToolbar .small{width:40px}
+ #followBox{margin:0;font-size:12px;gap:4px}
+}
+@media(max-width:440px){
+ .song .songActions{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .song .songActions button[id]{min-height:38px;padding:5px 1px;font-size:13px}
+ .songActions .icon{display:none}
+ .publishedRow .choice{padding:9px}
+ .publishedRow .choice .icon{display:none}
+ .publishedRow .choice b{font-size:14px}
+}
+@media(min-width:621px) and (max-width:875px){
+ .fullScore #barLabel{display:none}
+}
+@media(max-width:360px){
+ .fullScore .scoreHeading{margin:5px 0;line-height:1.55}
+}
+@media screen and (max-height:500px) and (min-width:560px){
+ .fullScore #sheetToolbar{padding-block:4px}
+ body:has(.fullScore) #dock{padding-block:4px calc(4px + env(safe-area-inset-bottom))}
+ body:has(.fullScore) .transport{grid-template-columns:1fr auto 1fr;margin-top:2px}
+ body:has(.fullScore) .playback{grid-area:auto;gap:4px}
+ body:has(.fullScore) #play{width:46px;height:46px}
+}
+@media(max-height:380px),(max-width:620px) and (max-height:500px){
+ .fullScore #sheetToolbar{position:relative}
+}
+@media print{
+ @page{
+  margin:12mm;
+  @bottom-center{content:counter(page) "  /  " counter(pages);color:#53695e;font:9pt sans-serif}
+ }
+ :root:has(.fullScore),body:has(.fullScore){padding:0;background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body:has(.fullScore)>:not(main),main:has(.fullScore)>:not(.fullScore),.fullScore #sheetToolbar,.fullScore .tabFoot,#coursePdf{display:none!important}
+ main.wrap:has(.fullScore),.fullScore.panel{width:100%;padding:0;margin:0;border:0;box-shadow:none}
+ .fullScore .scoreHeading{margin:0;font-size:12px;break-after:avoid}
+ .scoreHeading h2{font-size:21px}
+ .scoreHeading .scoreKey{display:block;font-size:11px}
+ .fullScore #tab{row-gap:4px;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 0}
+ .fullScore .measure{break-inside:avoid}
+ .fullScore .staff,.fullScore #tab svg{height:auto!important}
+ .fullScore .barHeading{padding-block:2px 1px}
+ .fullScore .barHeading strong{background:none!important;color:var(--ink)!important}
+ #tab .beat rect.target,#tab .cursor{display:none}
+ .sounding .fretBg{fill:white}
+ .sounding .fret,.current .beatNo{fill:var(--ink)}
+}
